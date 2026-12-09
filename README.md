@@ -68,3 +68,7 @@ See the [Phase 1 walkthrough](docs/PHASE_1.md) for local sign-in, workspace crea
 [Phase 2 model gateway](docs/PHASE_2.md) covers the workspace demo, versioned prompts, hosted-provider configuration, budgets, streaming and verification.
 
 [Phase 3 workspace knowledge](docs/PHASE_3.md) covers the ingestion worker, test document, cited answers and retrieval baseline.
+
+[Phase 4 advanced retrieval](docs/PHASE_4.md) covers the search controls, optional local reranker and benchmark.
+
+[Phase 5 investigations](docs/PHASE_5.md) covers workspace tools, run limits, cancellation and the demo.

@@ -14,7 +14,12 @@ type Citation = {
   location: string;
   ordinal: number;
 };
-type Answer = { answer: string; citations: Citation[]; provider?: string };
+type Answer = {
+  answer: string;
+  citations: Citation[];
+  provider?: string;
+  retrieval?: { variant: string; reranker: string; corrective_pass: boolean };
+};
 
 export default function KnowledgePanel({
   space,
@@ -33,6 +38,8 @@ export default function KnowledgePanel({
   );
   const [docs, setDocs] = useState<Doc[]>([]);
   const [question, setQuestion] = useState("");
+  const [variant, setVariant] = useState("hybrid");
+  const [documentId, setDocumentId] = useState("");
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -215,7 +222,15 @@ export default function KnowledgePanel({
               void submit(async () => {
                 setAnswer(
                   await (
-                    await request("/ask", "POST", JSON.stringify({ question }))
+                    await request(
+                      "/ask",
+                      "POST",
+                      JSON.stringify({
+                        question,
+                        variant,
+                        document_id: documentId || null,
+                      }),
+                    )
                   ).json(),
                 );
               });
@@ -234,6 +249,43 @@ export default function KnowledgePanel({
                 placeholder="What caused the West warehouse delay?"
               />
             </label>
+            <label>
+              Search in
+              <select
+                value={documentId}
+                onChange={(e) => setDocumentId(e.target.value)}
+                disabled={busy}
+              >
+                <option value="">All ready documents</option>
+                {docs
+                  .filter((d) => d.state === "ready")
+                  .map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <details>
+              <summary>Retrieval settings</summary>
+              <label>
+                Search method
+                <select
+                  value={variant}
+                  onChange={(e) => setVariant(e.target.value)}
+                  disabled={busy}
+                >
+                  <option value="hybrid">Hybrid</option>
+                  <option value="dense">Vector baseline</option>
+                  <option value="lexical">Full-text</option>
+                  <option value="reranked">Hybrid with reranking</option>
+                  <option value="expanded">Expanded query</option>
+                  <option value="corrective">
+                    Corrective search and context
+                  </option>
+                </select>
+              </label>
+            </details>
             <button
               type="submit"
               disabled={busy || !ready || question.trim().length < 3}
@@ -247,6 +299,15 @@ export default function KnowledgePanel({
                 {answer.provider === "mock" ? "Retrieved passage" : "Answer"}
               </h3>
               <p>{answer.answer}</p>
+              {answer.retrieval && (
+                <small>
+                  Search: {answer.retrieval.variant}
+                  {answer.retrieval.reranker !== "none"
+                    ? ` · ${answer.retrieval.reranker}`
+                    : ""}
+                  {answer.retrieval.corrective_pass ? " · Broadened query" : ""}
+                </small>
+              )}
               {answer.citations.map((c) => (
                 <details key={c.source}>
                   <summary>

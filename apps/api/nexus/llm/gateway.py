@@ -22,6 +22,7 @@ class Run:
     request: Generation
     prompt: Prompt
     provider: Provider
+    max_attempts: int = 2
 
     @classmethod
     async def start(
@@ -30,17 +31,21 @@ class Run:
         workspace: UUID,
         request: Generation,
         provider: Provider,
+        *,
+        max_attempts: int = 2,
     ) -> "Run":
         run = uuid4()
         prompt = PROMPTS[request.prompt, request.version]
         attempt = await asyncio.to_thread(
             ledger.reserve, identity, workspace, run, request, prompt, provider.model
         )
-        return cls(run, attempt, identity, workspace, request, prompt, provider)
+        return cls(
+            run, attempt, identity, workspace, request, prompt, provider, max_attempts
+        )
 
     async def events(self) -> AsyncGenerator[dict[str, object]]:
         model = self.provider.model
-        for index in range(2):
+        for index in range(self.max_attempts):
             usage = None
             state = "interrupted"
             pieces = []
@@ -79,7 +84,7 @@ class Run:
                 )
                 state = error.code
                 if (
-                    index
+                    index + 1 >= self.max_attempts
                     or exposed
                     or state
                     not in {

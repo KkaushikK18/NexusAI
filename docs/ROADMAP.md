@@ -1,6 +1,6 @@
 # NexusAI implementation roadmap
 
-Phases 0–3 are implemented and verified locally. Phase 4 (advanced retrieval) is next.
+Phases 0–5 are implemented and verified locally. Phase 6 (MCP infrastructure) is next.
 
 ## PHASE 0 — Engineering foundation
 

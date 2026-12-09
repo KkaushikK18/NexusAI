@@ -8,6 +8,7 @@ from uuid import uuid4
 from fastapi import Depends, FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
+from nexus.agents.routes import router as agents_router
 from nexus.knowledge.routes import router as knowledge_router
 from nexus.llm.contracts import GatewayError
 from nexus.llm.routes import router as llm_router
@@ -19,6 +20,7 @@ app = FastAPI(title="NexusAI", version="0.1.0")
 app.include_router(router)
 app.include_router(llm_router)
 app.include_router(knowledge_router)
+app.include_router(agents_router)
 
 
 @app.exception_handler(GatewayError)

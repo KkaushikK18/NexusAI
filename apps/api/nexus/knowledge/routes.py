@@ -9,7 +9,8 @@ from fastapi import APIRouter, HTTPException, UploadFile
 from pydantic import BaseModel, StringConstraints
 from sqlalchemy import text
 
-from nexus.knowledge.index import EMBEDDING_MODEL, FORMATS, MAX_BYTES, embedding
+from nexus.knowledge.index import FORMATS, MAX_BYTES
+from nexus.knowledge.retrieval import Variant, excerpt, search
 from nexus.llm import ledger
 from nexus.llm.contracts import Generation
 from nexus.llm.routes import Adapter, Identity, complete
@@ -21,6 +22,8 @@ SUMMARY = "id,name,state,error,uploaded_at,embedding_model"
 
 
 class Question(BaseModel):
+    variant: Variant = "hybrid"
+    document_id: UUID | None = None
     question: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)
     ]
@@ -100,32 +103,43 @@ def remove(space: UUID, doc: UUID, db: DB) -> None:
 
 
 def retrieve(
-    identity: tuple[str, str], space: UUID, question: str
-) -> list[dict[str, object]]:
+    identity: tuple[str, str], space: UUID, body: Question
+) -> tuple[list[dict[str, object]], dict[str, object]]:
     with ledger.transaction(identity) as db:
         require(db, space, "knowledge:read")
         require(db, space, "llm:generate")
-        rows = db.execute(
-            text("""
-          SELECT d.name,c.document_id,c.ordinal,c.location,left(c.body,360) AS excerpt
-          FROM knowledge.chunks c JOIN knowledge.documents d ON (d.workspace_id,d.id)=(c.workspace_id,c.document_id)
-          WHERE c.workspace_id=:w AND d.state='ready' AND d.embedding_model=:model
-          AND (c.embedding <=> CAST(:query AS vector)) <= 0.84
-          ORDER BY c.embedding <=> CAST(:query AS vector),c.document_id,c.ordinal LIMIT 4
-        """),
-            {"w": space, "model": EMBEDDING_MODEL, "query": str(embedding(question))},
-        ).mappings()
-        return [{"source": i, **dict(row)} for i, row in enumerate(rows, 1)]
+        hits, method, repaired = search(
+            db, space, body.question, body.variant, body.document_id
+        )
+    sources = [
+        {
+            "source": i,
+            "name": hit.name,
+            "document_id": hit.document_id,
+            "ordinal": hit.ordinal,
+            "location": hit.location,
+            "excerpt": hit.body[:360]
+            if body.variant == "dense"
+            else excerpt(hit.body, body.question),
+        }
+        for i, hit in enumerate(hits, 1)
+    ]
+    return sources, {
+        "variant": body.variant,
+        "reranker": method,
+        "corrective_pass": repaired,
+    }
 
 
 @router.post("/ask")
 async def ask(
     space: UUID, body: Question, identity: Identity, provider: Adapter
 ) -> dict[str, object]:
-    hits = await asyncio.to_thread(retrieve, identity, space, body.question)
+    hits, diagnostics = await asyncio.to_thread(retrieve, identity, space, body)
     empty: dict[str, object] = {
         "answer": "I couldn’t find enough evidence in the ready workspace documents.",
         "citations": [],
+        "retrieval": diagnostics,
     }
     if not hits:
         return empty
@@ -153,4 +167,5 @@ async def ask(
         "answer": result["answer"],
         "citations": [row for row in hits if row["source"] in cited],
         "provider": response["provider"],
+        "retrieval": diagnostics,
     }

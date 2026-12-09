@@ -9,3 +9,5 @@ Future domain modules will share one application deployment. Workers will call t
 The workspace model gateway shares one asynchronous provider interface across JSON and streaming responses. PostgreSQL reservations bound workspace usage across workers. See [the gateway decision](adr/0004-model-gateway.md).
 
 Phase 3 adds a PostgreSQL-backed ingestion worker and exact pgvector search. See [the ingestion decision](adr/0005-document-ingestion.md).
+
+Phase 5 adds a bounded investigation loop over the shared model gateway. The tool registry exposes approved read-only services, and each call validates typed arguments and workspace capabilities before executing. The API streams tool outcomes and returns source-linked observations. See [Phase 5 investigations](PHASE_5.md).

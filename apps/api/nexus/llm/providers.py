@@ -29,7 +29,42 @@ class MockProvider:
         self, request: Generation, prompt: Prompt
     ) -> AsyncGenerator[str | Usage]:
         words = request.objective.lower()
-        if request.prompt == "grounded":
+        if request.prompt == "agent":
+            context = json.loads(request.objective)
+            seen = {o["tool"] for o in context["observations"]}
+            successful = [o for o in context["observations"] if o["status"] == "ok"]
+            names = context["tools"]
+            needs_sales = any(
+                word in context["objective"].lower()
+                for word in ("sales", "revenue", "orders")
+            )
+            tool = (
+                "monthly_sales"
+                if needs_sales and "monthly_sales" not in seen
+                else "search_documents"
+            )
+            decision = {
+                "action": "finish",
+                "tool": "",
+                "query": "",
+                "months": 0,
+                "answer": "",
+                "sources": [],
+            }
+            if tool in names and tool not in seen and not context["final_turn"]:
+                decision.update(
+                    action="call",
+                    tool=tool,
+                    months=2 if tool == "monthly_sales" else 0,
+                    query="" if tool == "monthly_sales" else context["objective"][:300],
+                )
+            elif successful:
+                decision.update(
+                    answer="Read-only evidence is available below. This local mock lists observations without synthesizing them.",
+                    sources=[o["id"] for o in successful],
+                )
+            value = json.dumps(decision)
+        elif request.prompt == "grounded":
             passage = json.loads(request.objective)["passages"][0]
             value = json.dumps(
                 {"answer": passage["excerpt"][:300], "sources": [passage["source"]]},
@@ -149,12 +184,17 @@ def configured() -> Provider:
             raise GatewayError(503, "invalid_price")
         return value
 
+    input_rate = price("NEXUS_INPUT_USD_PER_MILLION")
+    output_rate = price("NEXUS_OUTPUT_USD_PER_MILLION")
+    if name == "gemini-3.1-flash-lite":
+        input_rate = Decimal("0.25") if input_rate is None else input_rate
+        output_rate = Decimal("1.50") if output_rate is None else output_rate
     return GeminiProvider(
         Model(
             "gemini",
             name,
-            price("NEXUS_INPUT_USD_PER_MILLION"),
-            price("NEXUS_OUTPUT_USD_PER_MILLION"),
+            input_rate,
+            output_rate,
         ),
         key,
     )

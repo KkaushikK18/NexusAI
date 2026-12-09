@@ -1,0 +1,65 @@
+{
+  "documents": {
+    "inventory.md": "inventory replenishment warehouse. The West fulfillment center expected a restock in April. The replenishment arrived seven days late and operators reduced allocations.",
+    "refund-us.md": "Refund policy for US customers. Customers can request a return within thirty days after delivery.",
+    "refund-eu.md": "Refund policy for EU customers. Customers can request a return within fourteen days after delivery.",
+    "marketing.md": "The March search campaign produced 110 conversions. April email achieved 72 conversions.",
+    "finance.md": "March gross receipts were 48,453 dollars. April gross receipts were 41,165 dollars.",
+    "shipping.md": "East warehouse delivery delays lasted two days in February. Dispatch returned to normal the next week.",
+    "security.md": "Administrators review employee access quarterly. Credentials are revoked after offboarding.",
+    "catalog.md": "Spring catalog includes garden furniture and wool blankets. Product photography starts in January."
+  },
+  "cases": [
+    [
+      "How late was the West restock in April?",
+      [
+        "inventory.md"
+      ]
+    ],
+    [
+      "How long are EU returns accepted after delivery?",
+      [
+        "refund-eu.md"
+      ]
+    ],
+    [
+      "How many conversions came from the March search campaign?",
+      [
+        "marketing.md"
+      ]
+    ],
+    [
+      "Compare March and April revenue",
+      [
+        "finance.md"
+      ]
+    ],
+    [
+      "What was the delay at the East warehouse in February?",
+      [
+        "shipping.md"
+      ]
+    ],
+    [
+      "How often do administrators review access?",
+      [
+        "security.md"
+      ]
+    ],
+    [
+      "What are the refund policies for US and EU customers?",
+      [
+        "refund-us.md",
+        "refund-eu.md"
+      ]
+    ],
+    [
+      "Explain photosynthesis in algae",
+      []
+    ],
+    [
+      "What is the orbital period of Neptune?",
+      []
+    ]
+  ]
+}

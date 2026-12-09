@@ -23,6 +23,11 @@ def transaction(identity: tuple[str, str]) -> Iterator[Connection]:
         yield db
 
 
+def estimate_input(request: Generation, prompt: Prompt) -> int:
+    schema = json.dumps(prompt.schema.model_json_schema()) if prompt.schema else ""
+    return len((request.objective + prompt.system + schema).encode()) + 256
+
+
 def reserve(
     identity: tuple[str, str],
     space: UUID,
@@ -31,12 +36,7 @@ def reserve(
     prompt: Prompt,
     model: Model,
 ) -> UUID:
-    schema = json.dumps(prompt.schema.model_json_schema()) if prompt.schema else ""
-    ceiling = (
-        len((request.objective + prompt.system + schema).encode())
-        + 256
-        + request.max_output_tokens
-    )
+    ceiling = estimate_input(request, prompt) + request.max_output_tokens
     attempt = uuid4()
     with transaction(identity) as db:
         require(db, space, "llm:generate")

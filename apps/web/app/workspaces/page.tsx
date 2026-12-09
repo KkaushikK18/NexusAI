@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import InvestigationPanel from "./investigation-panel";
 import KnowledgePanel from "./knowledge-panel";
 import ModelPanel from "./model-panel";
 type Space = { id: string; name: string; role: string };
@@ -102,6 +103,14 @@ export default function Workspaces() {
                   write={["administrator", "operator"].includes(s.role)}
                 />
               ))}
+            {selected &&
+              spaces.some((s) => s.id === selected && s.role !== "viewer") && (
+                <InvestigationPanel
+                  key={selected}
+                  space={selected}
+                  token={token}
+                />
+              )}
             {sales.length > 0 && (
               <table>
                 <caption>Monthly gross sales</caption>

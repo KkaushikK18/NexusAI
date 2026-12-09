@@ -20,6 +20,12 @@ dependencies = [
     "python-multipart>=0.0.34",
 ]
 
+[project.optional-dependencies]
+rerank = [
+    "onnxruntime>=1.32.0",
+    "tokenizers>=0.23.3",
+]
+
 [dependency-groups]
 dev = ["pytest", "httpx", "ruff", "mypy"]
 
