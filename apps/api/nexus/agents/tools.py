@@ -9,6 +9,14 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from nexus.knowledge.retrieval import excerpt, search
 from nexus.llm.ledger import transaction
+from nexus.mcp_tools.contracts import (
+    InventoryRow,
+    PassageRow,
+    Row,
+    SalesRow,
+    ServerName,
+    Status,
+)
 from nexus.workspace_service import WorkspaceError, require, sales
 
 
@@ -28,6 +36,8 @@ class SalesArgs(Arguments):
 
 @dataclass(frozen=True)
 class Tool:
+    server: ServerName
+    output: type[Row]
     description: str
     permission: str
     arguments: type[Arguments]
@@ -58,14 +68,39 @@ def read_documents(
     ]
 
 
+def read_inventory(
+    db: Connection, workspace: UUID, args: Arguments
+) -> list[dict[str, object]]:
+    return [
+        dict(row)
+        for row in db.execute(
+            text("""SELECT warehouse,tracked_products,out_of_stock_products,on_hand_units
+       FROM commerce.inventory_summary WHERE workspace_id=:w ORDER BY warehouse LIMIT 10"""),
+            {"w": workspace},
+        ).mappings()
+    ]
+
+
 REGISTRY = {
+    "inventory_summary": Tool(
+        "business",
+        InventoryRow,
+        "Read on-hand inventory and stockout counts by warehouse. No arguments.",
+        "tools:execute_read",
+        Arguments,
+        read_inventory,
+    ),
     "monthly_sales": Tool(
+        "database",
+        SalesRow,
         "Read recent approved months of gross sales in USD cents and order counts. months is an integer from 1 to 12.",
         "tools:execute_read",
         SalesArgs,
         read_sales,
     ),
     "search_documents": Tool(
+        "knowledge",
+        PassageRow,
         "Find up to two workspace passages. query is a string of 3 to 300 characters.",
         "knowledge:read",
         SearchArgs,
@@ -75,9 +110,11 @@ REGISTRY = {
 Identity = tuple[str, str]
 
 
-def available(identity: Identity, workspace: UUID) -> dict[str, str]:
+def available(
+    identity: Identity, workspace: UUID, *, agent: bool = True
+) -> dict[str, str]:
     with transaction(identity) as db:
-        require(db, workspace, "llm:generate")
+        require(db, workspace, "llm:generate" if agent else "workspace:read")
         return {
             name: tool.description
             for name, tool in REGISTRY.items()
@@ -90,7 +127,7 @@ def available(identity: Identity, workspace: UUID) -> dict[str, str]:
 
 def execute(
     identity: Identity, workspace: UUID, name: str, arguments: str
-) -> tuple[str, list[dict[str, object]]]:
+) -> tuple[Status, list[dict[str, object]]]:
     tool = REGISTRY.get(name)
     if tool is None:
         return "denied", []
@@ -101,7 +138,6 @@ def execute(
     try:
         with transaction(identity) as db:
             db.execute(text("SET LOCAL statement_timeout = '2500ms'"))
-            require(db, workspace, "llm:generate")
             require(db, workspace, tool.permission)
             rows = tool.read(db, workspace, parsed)
             return ("ok" if rows else "no_evidence"), rows

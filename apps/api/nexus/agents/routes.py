@@ -8,8 +8,9 @@ from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 
 from nexus.agents.loop import Objective, investigate
-from nexus.agents.tools import available
 from nexus.llm.routes import Adapter, Identity
+from nexus.mcp_tools.client import discover
+from nexus.mcp_tools.routes import authorize
 
 router = APIRouter(prefix="/api/v1/workspaces/{space}/agents", tags=["Agents"])
 
@@ -18,7 +19,9 @@ router = APIRouter(prefix="/api/v1/workspaces/{space}/agents", tags=["Agents"])
 async def investigation(
     space: UUID, body: Objective, identity: Identity, provider: Adapter
 ) -> StreamingResponse:
-    tools = await asyncio.to_thread(available, identity, space)
+    await asyncio.to_thread(authorize, identity, space, "llm:generate")
+    listing = await discover(identity, space, agent=True)
+    tools = {str(item["name"]): str(item["description"]) for item in listing}
 
     async def frames() -> AsyncIterator[str]:
         async with aclosing(

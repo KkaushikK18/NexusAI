@@ -8,11 +8,12 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, StringConstraints
 
-from nexus.agents.tools import Identity, execute
+from nexus.agents.tools import Identity
 from nexus.llm.contracts import PROMPTS, AgentDecision, GatewayError, Generation
 from nexus.llm.gateway import Run
 from nexus.llm.ledger import estimate_input
 from nexus.llm.providers import Provider
+from nexus.mcp_tools.client import agent_call
 from nexus.workspace_service import WorkspaceError
 
 
@@ -109,21 +110,30 @@ async def investigate(
                 if turn == request.max_turns:
                     break
                 name = decision.tool
-                arguments = encode(
-                    {"months": decision.months}
-                    if name == "monthly_sales"
-                    else {"query": decision.query}
-                )
-                key = (name, arguments)
+                arguments: dict[str, object] = {}
+                if name == "monthly_sales":
+                    arguments["months"] = decision.months
+                elif name == "search_documents":
+                    arguments["query"] = decision.query
+                key = (name, encode(arguments))
                 rows: list[dict[str, object]]
-                if name not in tools:
-                    status, rows = "denied", []
-                elif key in seen:
+                audit_id = None
+                if key in seen:
                     status, rows = "repeated_call", []
                 else:
-                    status, rows = await asyncio.to_thread(
-                        execute, identity, workspace, name, arguments
+                    outcome = await agent_call(
+                        identity,
+                        workspace,
+                        name if name in tools else "unregistered",
+                        arguments,
                     )
+                    status, rows = (
+                        (outcome.status, outcome.rows)
+                        if outcome
+                        else ("unavailable", [])
+                    )
+                    if outcome:
+                        audit_id = str(outcome.call_id)
                 seen.add(key)
                 # Source IDs refer to compact observations actually sent to the next turn.
                 record = {
@@ -139,6 +149,7 @@ async def investigate(
                     "tool": record["tool"],
                     "status": status,
                     "records": len(rows),
+                    "audit_id": audit_id,
                 }
     except TimeoutError:
         reason = "time_limit"

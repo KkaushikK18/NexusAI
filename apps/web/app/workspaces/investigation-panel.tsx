@@ -23,6 +23,7 @@ type Result = {
   estimated_reserved_usd: string;
 };
 const labels: Record<string, string> = {
+  inventory_summary: "Read warehouse inventory",
   monthly_sales: "Read monthly sales",
   search_documents: "Search workspace documents",
   unavailable_tool: "Rejected unavailable tool",

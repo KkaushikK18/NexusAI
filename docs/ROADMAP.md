@@ -1,6 +1,6 @@
 # NexusAI implementation roadmap
 
-Phases 0–5 are implemented and verified locally. Phase 6 (MCP infrastructure) is next.
+Phases 0–6 are implemented and verified locally. Phase 7 (stateful orchestration) is next.
 
 ## PHASE 0 — Engineering foundation
 

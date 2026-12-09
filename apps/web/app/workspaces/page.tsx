@@ -3,6 +3,7 @@ import { useState } from "react";
 import InvestigationPanel from "./investigation-panel";
 import KnowledgePanel from "./knowledge-panel";
 import ModelPanel from "./model-panel";
+import ToolsPanel from "./tools-panel";
 type Space = { id: string; name: string; role: string };
 type Sales = { month: string; orders: number; gross_cents: number };
 
@@ -111,6 +112,16 @@ export default function Workspaces() {
                   token={token}
                 />
               )}
+            {spaces
+              .filter((s) => s.id === selected)
+              .map((s) => (
+                <ToolsPanel
+                  key={s.id}
+                  space={s.id}
+                  token={token}
+                  canAudit={s.role === "administrator"}
+                />
+              ))}
             {sales.length > 0 && (
               <table>
                 <caption>Monthly gross sales</caption>
