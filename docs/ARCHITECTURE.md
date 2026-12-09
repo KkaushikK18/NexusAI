@@ -5,3 +5,5 @@ The browser requests the Next.js status page. Its server component calls FastAPI
 The API and web application run on the Windows host. Compose runs the stateful services on loopback ports. PostgreSQL uses a named volume. Redis is disposable at this stage. Structured request events contain a generated identifier, HTTP method, duration and outcome. The identifier also travels back in the response header.
 
 Future domain modules will share one application deployment. Workers will call the same application services from a separate process. Workspace authorization belongs at service and persistence boundaries. The authenticated workspace API now enforces capabilities and PostgreSQL row policies. See [workspace boundaries](adr/0003-workspace-boundaries.md) for the identity, business schema and read-only view design.
+
+The workspace model gateway shares one asynchronous provider interface across JSON and streaming responses. PostgreSQL reservations bound workspace usage across workers. See [the gateway decision](adr/0004-model-gateway.md).

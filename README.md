@@ -64,3 +64,5 @@ The GitHub Actions workflow runs these checks on Linux. The dependency locks are
 
 See the [Phase 1 walkthrough](docs/PHASE_1.md) for local sign-in, workspace creation, role changes, data generation, and verification.
 
+
+[Phase 2 model gateway](docs/PHASE_2.md) covers the workspace demo, versioned prompts, hosted-provider configuration, budgets, streaming and verification.

@@ -1,6 +1,6 @@
 # NexusAI implementation roadmap
 
-Phases 0 and 1 completed and verified locally. Phase 2 (LLM foundations) is next. Phases 2–17 are pending.
+Phases 0 and 1 are complete. Phase 2 is implemented and locally verified. Its hosted-provider smoke test awaits a configured API key. The next implementation phase is Phase 3 (baseline RAG).
 
 ## PHASE 0 — Engineering foundation
 

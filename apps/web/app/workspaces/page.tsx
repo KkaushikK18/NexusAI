@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import ModelPanel from "./model-panel";
 type Space = { id: string; name: string; role: string };
 type Sales = { month: string; orders: number; gross_cents: number };
 
@@ -115,6 +116,10 @@ export default function Workspaces() {
                 </tbody>
               </table>
             )}
+            {selected &&
+              spaces.some((s) => s.id === selected && s.role !== "viewer") && (
+                <ModelPanel key={selected} space={selected} token={token} />
+              )}
             <button
               type="button"
               disabled={busy}

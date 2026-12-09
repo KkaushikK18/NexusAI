@@ -8,12 +8,20 @@ from uuid import uuid4
 from fastapi import Depends, FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
+from nexus.llm.contracts import GatewayError
+from nexus.llm.routes import router as llm_router
 from nexus.probes import dependencies
 from nexus.workspace_service import WorkspaceError
 from nexus.workspaces import router
 
 app = FastAPI(title="NexusAI", version="0.1.0")
 app.include_router(router)
+app.include_router(llm_router)
+
+
+@app.exception_handler(GatewayError)
+async def gateway_error(request: Request, exc: GatewayError) -> JSONResponse:
+    return JSONResponse({"detail": exc.code}, status_code=exc.status)
 
 
 @app.exception_handler(WorkspaceError)

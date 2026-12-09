@@ -158,3 +158,101 @@ def test_enterprise(database: str, tmp_path: Path) -> None:
         assert not db.execute(
             "SELECT has_table_privilege(current_user,'commerce.orders','SELECT')"
         ).fetchone()[0]  # type: ignore[index]
+
+
+def test_llm_workspace(database: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    from collections.abc import AsyncGenerator
+
+    from nexus.llm.contracts import Generation, Prompt, Usage
+    from nexus.llm.providers import MockProvider, configured
+
+    monkeypatch.setenv("NEXUS_LLM_PROVIDER", "mock")
+    owner = headers("llm-owner")
+    outsider = headers("llm-other")
+    space = api.post("/api/v1/workspaces", headers=owner, json={"name": "LLM"}).json()[
+        "id"
+    ]
+    base = f"/api/v1/workspaces/{space}/llm"
+    body = {"prompt": "classify", "objective": "Compare sales"}
+    assert api.post(base + "/generate", json=body, headers=outsider).status_code == 404
+    assert api.post(base + "/generate", json=body).status_code == 401
+    assert (
+        api.post(
+            base + "/generate", json={**body, "max_output_tokens": 1025}, headers=owner
+        ).status_code
+        == 422
+    )
+    result = api.post(base + "/generate", json=body, headers=owner)
+    assert result.status_code == 200, result.text
+    assert result.json()["result"] == {"intent": "analysis"}
+    assert result.json()["usage"]["source"] == "mock_bytes"
+    streamed = api.post(
+        base + "/stream", json={**body, "prompt": "brief"}, headers=owner
+    )
+    assert "event: delta" in streamed.text and "event: done" in streamed.text
+
+    class Malformed(MockProvider):
+        async def stream(
+            self, request: Generation, prompt: Prompt
+        ) -> AsyncGenerator[str | Usage]:
+            yield '{"intent":"unsupported"}'
+            yield Usage(5, 5, "mock_bytes")
+
+    app.dependency_overrides[configured] = Malformed
+    try:
+        bad = api.post(base + "/generate", json=body, headers=owner)
+        assert bad.status_code == 502 and bad.json()["detail"] == "invalid_output"
+    finally:
+        app.dependency_overrides.pop(configured)
+    summary = api.get(base + "/usage", headers=owner).json()
+    assert summary["attempts"] == 4 and summary["provider_tokens"] == 0
+    monkeypatch.setenv("NEXUS_DAILY_TOKEN_LIMIT", "1")
+    assert api.post(base + "/generate", json=body, headers=owner).status_code == 429
+    assert api.get(base + "/usage", headers=owner).json() == summary
+    assert api.get(base + "/usage", headers=outsider).status_code == 404
+
+
+def test_parallel_reservations(database: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from uuid import UUID
+
+    from nexus.llm import ledger
+    from nexus.llm.contracts import PROMPTS, GatewayError, Generation, Usage
+    from nexus.llm.providers import MockProvider
+
+    subject = "quota-owner"
+    space = UUID(
+        api.post(
+            "/api/v1/workspaces", headers=headers(subject), json={"name": "Quota test"}
+        ).json()["id"]
+    )
+    request = Generation(prompt="brief", objective="Compare orders")
+    prompt = PROMPTS["brief", 1]
+    model = MockProvider.model
+    limit = (
+        len((request.objective + prompt.system).encode())
+        + 256
+        + request.max_output_tokens
+    )
+    monkeypatch.setenv("NEXUS_DAILY_TOKEN_LIMIT", str(limit))
+    barrier = Barrier(2)
+    identity = ("nexus-local", subject)
+
+    def claim() -> UUID | str:
+        barrier.wait(timeout=5)
+        try:
+            return ledger.reserve(identity, space, uuid4(), request, prompt, model)
+        except GatewayError as exc:
+            return exc.code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(claim) for _ in range(2)]
+        results = [f.result() for f in futures]
+    assert results.count("workspace_token_budget") == 1
+    accepted = next(r for r in results if isinstance(r, UUID))
+    ledger.settle(identity, accepted, "completed", model, Usage(3, 4, "mock_bytes"))
+    usage = api.get(
+        f"/api/v1/workspaces/{space}/llm/usage", headers=headers(subject)
+    ).json()
+    assert usage["attempts"] == 1 and usage["budget_tokens"] == 7
