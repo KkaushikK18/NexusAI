@@ -1,5 +1,7 @@
 .env
 .env.local
+.env.runtime
+demo_company/generated/
 .venv/
 __pycache__/
 .pytest_cache/

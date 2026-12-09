@@ -46,7 +46,9 @@ export default async function Status() {
             </div>
           ))}
         </dl>
-        <a href="/">Refresh status</a>
+        <nav>
+          <a href="/">Refresh status</a> · <a href="/workspaces">Workspaces</a>
+        </nav>
       </section>
     </main>
   );

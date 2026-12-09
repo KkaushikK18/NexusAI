@@ -54,3 +54,32 @@ a {
   color: inherit;
   text-underline-offset: 0.3em;
 }
+form,
+label {
+  display: grid;
+  gap: 0.6rem;
+}
+label {
+  margin: 1.5rem 0 0.6rem;
+}
+input,
+select,
+button {
+  font: inherit;
+  padding: 0.65rem;
+}
+button {
+  width: fit-content;
+}
+table {
+  width: 100%;
+  margin: 2rem 0;
+  border-collapse: collapse;
+}
+th,
+td,
+caption {
+  text-align: left;
+  padding: 0.6rem;
+  border-bottom: 1px solid #adbab1;
+}

@@ -9,8 +9,18 @@ from fastapi import Depends, FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
 from nexus.probes import dependencies
+from nexus.workspace_service import WorkspaceError
+from nexus.workspaces import router
 
 app = FastAPI(title="NexusAI", version="0.1.0")
+app.include_router(router)
+
+
+@app.exception_handler(WorkspaceError)
+async def workspace_error(request: Request, exc: WorkspaceError) -> JSONResponse:
+    return JSONResponse({"detail": str(exc)}, status_code=exc.status)
+
+
 log = logging.getLogger("nexus.requests")
 log.setLevel(logging.INFO)
 log.addHandler(logging.StreamHandler())
@@ -28,6 +38,8 @@ async def request_log(
         response = await call_next(request)
         status = response.status_code
         response.headers["X-Request-ID"] = request_id
+        if request.url.path.startswith("/api/v1/"):
+            response.headers["Cache-Control"] = "private, no-store"
         return response
     finally:
         log.info(

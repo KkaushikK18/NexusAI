@@ -1,0 +1,137 @@
+"use client";
+import { useState } from "react";
+type Space = { id: string; name: string; role: string };
+type Sales = { month: string; orders: number; gross_cents: number };
+
+export default function Workspaces() {
+  const [token, setToken] = useState("");
+  const [spaces, setSpaces] = useState<Space[] | null>(null);
+  const [selected, setSelected] = useState("");
+  const [sales, setSales] = useState<Sales[]>([]);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function load(id?: string) {
+    setBusy(true);
+    setMessage("");
+    setSales([]);
+    setSelected(id ?? "");
+    try {
+      const response = await fetch(
+        id ? `/api/v1/workspaces/${id}/sales` : "/api/v1/workspaces",
+        { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" },
+      );
+      if (!response.ok) {
+        if (response.status === 401) setSpaces(null);
+        throw new Error(
+          response.status === 401
+            ? "Your token is invalid or expired."
+            : response.status === 403
+              ? "Your role can view this workspace. Sales reporting requires analyst access."
+              : "Workspace request failed.",
+        );
+      }
+      const rows = await response.json();
+      if (id) {
+        setSales(rows);
+        if (!rows.length) setMessage("No sales records in this workspace.");
+      } else {
+        setSpaces(rows);
+        if (!rows.length) setMessage("Your account has no workspaces yet.");
+      }
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "Request failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <main>
+      <header>NexusAI</header>
+      <section>
+        <h1>Workspaces</h1>
+        {spaces === null ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void load();
+            }}
+          >
+            <label>
+              Access token
+              <input
+                required
+                type="password"
+                autoComplete="off"
+                value={token}
+                onChange={(e) => setToken(e.target.value)}
+              />
+            </label>
+            <button disabled={busy} type="submit">
+              Open workspaces
+            </button>
+          </form>
+        ) : (
+          <>
+            <label>
+              Workspace
+              <select
+                value={selected}
+                disabled={busy}
+                onChange={(e) => void load(e.target.value)}
+              >
+                <option value="" disabled>
+                  Select a workspace
+                </option>
+                {spaces.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} · {s.role}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {sales.length > 0 && (
+              <table>
+                <caption>Monthly gross sales</caption>
+                <thead>
+                  <tr>
+                    <th>Month</th>
+                    <th>Orders</th>
+                    <th>Gross sales</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sales.map((row) => (
+                    <tr key={row.month}>
+                      <td>{row.month.slice(0, 7)}</td>
+                      <td>{row.orders}</td>
+                      <td>
+                        {(row.gross_cents / 100).toLocaleString("en-US", {
+                          style: "currency",
+                          currency: "USD",
+                        })}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setToken("");
+                setSpaces(null);
+                setSelected("");
+                setSales([]);
+                setMessage("");
+              }}
+            >
+              Sign out
+            </button>
+          </>
+        )}
+        <p aria-live="polite">{busy ? "Loading…" : message}</p>
+      </section>
+    </main>
+  );
+}

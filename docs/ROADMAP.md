@@ -1,6 +1,6 @@
 # NexusAI implementation roadmap
 
-Phase 0 completed and verified locally. Phase 1 is next. Phases 1–17 are pending.
+Phases 0 and 1 completed and verified locally. Phase 2 (LLM foundations) is next. Phases 2–17 are pending.
 
 ## PHASE 0 — Engineering foundation
 

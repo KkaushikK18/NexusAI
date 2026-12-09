@@ -1,6 +1,6 @@
 # NexusAI
 
-NexusAI is an enterprise investigation and execution platform under development. Phase 0 delivers its engineering foundation. The local status page reads the live API, PostgreSQL and Redis state.
+NexusAI is an enterprise investigation and execution platform under development. Phase 1 provides authenticated workspaces and a reproducible commerce dataset. The local status page reads the live API, PostgreSQL and Redis state.
 
 ## Run locally on Windows
 
@@ -16,7 +16,9 @@ The example database credential is for this loopback-only development profile. I
 
 ```powershell
 docker compose --profile core up -d --wait
-uv run --directory apps/api uvicorn nexus.main:app --port 8001 --env-file ../../.env --no-access-log
+uv run --directory apps/api alembic upgrade head
+uv run --directory apps/api python -m nexus.local bootstrap
+uv run --directory apps/api uvicorn nexus.main:app --port 8001 --env-file ../../.env.runtime --no-access-log
 ```
 
 In a second terminal at the repository root:
@@ -60,5 +62,5 @@ The GitHub Actions workflow runs these checks on Linux. The dependency locks are
 - [Health checks and concurrency](docs/learning/phase-0.md)
 - [API implementation](apps/api/nexus), [API tests](apps/api/tests), [web application](apps/web/app) and [CI](.github/workflows/ci.yml)
 
-Phase 1 will introduce database migrations, authentication, tenant isolation and the Meridian Commerce dataset. The current service handles infrastructure status only.
+See the [Phase 1 walkthrough](docs/PHASE_1.md) for local sign-in, workspace creation, role changes, data generation, and verification.
 
