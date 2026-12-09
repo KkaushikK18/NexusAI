@@ -1,0 +1,16 @@
+[project]
+name = "nexus-api"
+version = "0.1.0"
+requires-python = ">=3.13,<3.15"
+dependencies = ["fastapi", "uvicorn", "psycopg[binary]", "redis", "python-dotenv"]
+
+[dependency-groups]
+dev = ["pytest", "httpx", "ruff", "mypy"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.mypy]
+strict = true
+

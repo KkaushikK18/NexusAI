@@ -1,0 +1,60 @@
+import json
+import logging
+from collections.abc import Awaitable, Callable
+from time import monotonic
+from typing import Annotated
+from uuid import uuid4
+
+from fastapi import Depends, FastAPI, Request, Response
+from fastapi.responses import JSONResponse
+
+from nexus.probes import dependencies
+
+app = FastAPI(title="NexusAI", version="0.1.0")
+log = logging.getLogger("nexus.requests")
+log.setLevel(logging.INFO)
+log.addHandler(logging.StreamHandler())
+log.propagate = False
+
+
+@app.middleware("http")
+async def request_log(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    request_id = str(uuid4())
+    start = monotonic()
+    status = 500
+    try:
+        response = await call_next(request)
+        status = response.status_code
+        response.headers["X-Request-ID"] = request_id
+        return response
+    finally:
+        log.info(
+            json.dumps(
+                {
+                    "event": "http_request",
+                    "request_id": request_id,
+                    "method": request.method,
+                    "status": status,
+                    "duration_ms": round((monotonic() - start) * 1000, 2),
+                }
+            )
+        )
+
+
+@app.get("/health")
+async def health() -> dict[str, str]:
+    return {"status": "alive"}
+
+
+@app.get("/ready")
+async def ready(
+    checks: Annotated[dict[str, bool], Depends(dependencies)],
+) -> JSONResponse:
+    ok = all(checks.values())
+    return JSONResponse(
+        {"status": "ready" if ok else "unavailable", "checks": checks},
+        status_code=200 if ok else 503,
+        headers={"Cache-Control": "no-store"},
+    )
