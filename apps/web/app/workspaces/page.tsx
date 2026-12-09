@@ -4,6 +4,7 @@ import InvestigationPanel from "./investigation-panel";
 import KnowledgePanel from "./knowledge-panel";
 import ModelPanel from "./model-panel";
 import ToolsPanel from "./tools-panel";
+import WorkflowPanel from "./workflow-panel";
 type Space = { id: string; name: string; role: string };
 type Sales = { month: string; orders: number; gross_cents: number };
 
@@ -122,6 +123,10 @@ export default function Workspaces() {
                   canAudit={s.role === "administrator"}
                 />
               ))}
+            {selected &&
+              spaces.some((s) => s.id === selected && s.role !== "viewer") && (
+                <WorkflowPanel key={selected} space={selected} token={token} />
+              )}
             {sales.length > 0 && (
               <table>
                 <caption>Monthly gross sales</caption>

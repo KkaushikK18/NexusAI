@@ -74,3 +74,5 @@ See the [Phase 1 walkthrough](docs/PHASE_1.md) for local sign-in, workspace crea
 [Phase 5 investigations](docs/PHASE_5.md) covers workspace tools, run limits, cancellation and the demo.
 
 [Phase 6 MCP tools](docs/PHASE_6.md) covers discovery, authorization and the tool audit.
+
+[Phase 7 saved investigations](docs/PHASE_7.md) covers plan dependencies, checkpoint recovery and the workflow demo.

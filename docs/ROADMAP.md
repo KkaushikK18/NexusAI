@@ -1,6 +1,6 @@
 # NexusAI implementation roadmap
 
-Phases 0–6 are implemented and verified locally. Phase 7 (stateful orchestration) is next.
+Phases 0–7 are implemented and verified locally. Phase 8 (structured data and analytics) is next.
 
 ## PHASE 0 — Engineering foundation
 

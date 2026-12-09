@@ -13,3 +13,5 @@ Phase 3 adds a PostgreSQL-backed ingestion worker and exact pgvector search. See
 Phase 5 adds a bounded investigation loop over the shared model gateway. The tool registry exposes approved read-only services, and each call validates typed arguments and workspace capabilities before executing. The API streams tool outcomes and returns source-linked observations. See [Phase 5 investigations](PHASE_5.md).
 
 Phase 6 connects the read-only registry to three logical MCP servers using the official SDK over in-process memory streams. Workspace-bound client sessions, policy checks and PostgreSQL audit receipts protect invocation. See [Phase 6 MCP tools](PHASE_6.md).
+
+Phase 7 uses LangGraph to dispatch one dependency-ready batch at a time. PostgreSQL stores leased, revisioned workflow checkpoints scoped to the investigation owner and workspace. See [Phase 7 saved investigations](PHASE_7.md).

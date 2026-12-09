@@ -25,6 +25,7 @@ class Arguments(BaseModel):
 
 
 class SearchArgs(Arguments):
+    corrective: bool = False
     query: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=3, max_length=300)
     ]
@@ -55,7 +56,9 @@ def read_documents(
     db: Connection, workspace: UUID, args: Arguments
 ) -> list[dict[str, object]]:
     assert isinstance(args, SearchArgs)
-    hits, _, _ = search(db, workspace, args.query, k=2)
+    hits, _, _ = search(
+        db, workspace, args.query, "corrective" if args.corrective else "hybrid", k=2
+    )
     return [
         {
             "document": h.name,
