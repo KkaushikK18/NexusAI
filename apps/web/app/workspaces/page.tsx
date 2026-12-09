@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import AnalyticsPanel from "./analytics-panel";
 import InvestigationPanel from "./investigation-panel";
 import KnowledgePanel from "./knowledge-panel";
 import ModelPanel from "./model-panel";
@@ -126,6 +127,10 @@ export default function Workspaces() {
             {selected &&
               spaces.some((s) => s.id === selected && s.role !== "viewer") && (
                 <WorkflowPanel key={selected} space={selected} token={token} />
+              )}
+            {selected &&
+              spaces.some((s) => s.id === selected && s.role !== "viewer") && (
+                <AnalyticsPanel key={selected} space={selected} token={token} />
               )}
             {sales.length > 0 && (
               <table>

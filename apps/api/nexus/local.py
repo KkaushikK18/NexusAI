@@ -39,6 +39,27 @@ def bootstrap() -> None:
                 )
             )
         db.execute("GRANT nexus_runtime TO nexus_app")
+        reader_url = settings.get("NEXUS_ANALYTICS_URL")
+        if not reader_url:
+            base = urlsplit(str(settings["NEXUS_RUNTIME_URL"]))
+            secret = secrets.token_urlsafe(36)
+            reader_url = urlunsplit(
+                base._replace(
+                    netloc=f"nexus_analytics:{secret}@{base.netloc.rsplit('@', 1)[-1]}"
+                )
+            )
+            with path.open("a", encoding="utf8") as out:
+                out.write(f"\nNEXUS_ANALYTICS_URL={reader_url}\n")
+        if not db.execute(
+            "SELECT 1 FROM pg_roles WHERE rolname='nexus_analytics'"
+        ).fetchone():
+            db.execute(
+                sql.SQL("CREATE ROLE nexus_analytics LOGIN PASSWORD {}").format(
+                    sql.Literal(urlsplit(reader_url).password)
+                )
+            )
+        db.execute("GRANT nexus_analysis_reader TO nexus_analytics")
+        db.execute("ALTER ROLE nexus_analytics SET default_transaction_read_only=on")
     with psycopg.connect(str(settings["NEXUS_RUNTIME_URL"])) as db:
         db.execute("SELECT identity.actor()")
 

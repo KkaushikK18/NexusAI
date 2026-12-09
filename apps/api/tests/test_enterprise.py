@@ -41,6 +41,13 @@ def headers(
     return {"Authorization": f"Bearer {token}"}
 
 
+class TestDatabaseURL(str):
+    __test__ = False
+
+    def __repr__(self) -> str:
+        return "<temporary database>"
+
+
 @pytest.fixture
 def database(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
     owner = os.getenv("DATABASE_URL") or dotenv_values(ROOT / ".env").get(
@@ -61,6 +68,9 @@ def database(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
         try:
             monkeypatch.setenv("DATABASE_URL", url(owner))
             monkeypatch.setenv("NEXUS_RUNTIME_URL", url(runtime))
+            reader = dotenv_values(ROOT / ".env.runtime").get("NEXUS_ANALYTICS_URL")
+            assert reader
+            monkeypatch.setenv("NEXUS_ANALYTICS_URL", url(reader))
             monkeypatch.setenv("NEXUS_AUTH_MODE", "local")
             monkeypatch.setenv("NEXUS_LOCAL_SECRET", SECRET)
             subprocess.run(
@@ -69,7 +79,7 @@ def database(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
                 check=True,
             )
             engine.cache_clear()
-            yield url(runtime)
+            yield TestDatabaseURL(url(runtime))
         finally:
             engine().dispose()
             engine.cache_clear()
@@ -132,6 +142,17 @@ def test_enterprise(database: str, tmp_path: Path) -> None:
     report = api.get(route + "/sales", headers=other).json()
     assert [r["gross_cents"] for r in report] == list(
         manifest["scenarios"][0]["expected_values"].values()
+    )
+    question = {"question": "Monthly gross sales"}
+    analysis = api.post(route + "/analytics", headers=other, json=question)
+    assert analysis.status_code == 200, analysis.text
+    assert [r["value"] for r in analysis.json()["rows"]] == [
+        r["gross_cents"] for r in report
+    ]
+    assert analysis.json()["verified"]
+    assert (
+        api.post(f"{base}/{second}/analytics", headers=owner, json=question).status_code
+        == 404
     )
     assert len(manifest["scenarios"]) == 9
     assert (
