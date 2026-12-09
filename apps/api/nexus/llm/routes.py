@@ -24,6 +24,14 @@ Adapter = Annotated[Provider, Depends(configured)]
 async def generate(
     space: UUID, body: Generation, identity: Identity, provider: Adapter
 ) -> dict[str, object]:
+    if body.prompt == "grounded":
+        raise GatewayError(422, "use_knowledge_endpoint")
+    return await complete(space, body, identity, provider)
+
+
+async def complete(
+    space: UUID, body: Generation, identity: Identity, provider: Adapter
+) -> dict[str, object]:
     run = await Run.start(identity, space, body, provider)
     async with aclosing(run.events()) as events:
         async for event in events:
@@ -36,6 +44,8 @@ async def generate(
 async def stream(
     space: UUID, body: Generation, identity: Identity, provider: Adapter
 ) -> StreamingResponse:
+    if body.prompt == "grounded":
+        raise GatewayError(422, "use_knowledge_endpoint")
     run = await Run.start(identity, space, body, provider)
 
     async def frames() -> AsyncIterator[str]:

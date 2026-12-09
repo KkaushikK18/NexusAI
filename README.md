@@ -15,7 +15,7 @@ npm.cmd --prefix apps/web ci
 The example database credential is for this loopback-only development profile. If you customize it before first launch, update both PostgreSQL variables in .env. Start Docker Desktop, then run:
 
 ```powershell
-docker compose --profile core up -d --wait
+docker compose --profile core up -d --build --wait
 uv run --directory apps/api alembic upgrade head
 uv run --directory apps/api python -m nexus.local bootstrap
 uv run --directory apps/api uvicorn nexus.main:app --port 8001 --env-file ../../.env.runtime --no-access-log
@@ -36,7 +36,7 @@ curl.exe -i http://127.0.0.1:8001/ready
 docker compose --profile core stop redis
 curl.exe -i http://127.0.0.1:8001/ready
 curl.exe -i http://127.0.0.1:8001/health
-docker compose --profile core up -d --wait redis
+docker compose --profile core up -d --build --wait redis
 curl.exe -i http://127.0.0.1:8001/ready
 ```
 
@@ -66,3 +66,5 @@ See the [Phase 1 walkthrough](docs/PHASE_1.md) for local sign-in, workspace crea
 
 
 [Phase 2 model gateway](docs/PHASE_2.md) covers the workspace demo, versioned prompts, hosted-provider configuration, budgets, streaming and verification.
+
+[Phase 3 workspace knowledge](docs/PHASE_3.md) covers the ingestion worker, test document, cited answers and retrieval baseline.

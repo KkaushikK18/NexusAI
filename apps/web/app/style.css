@@ -83,3 +83,62 @@ caption {
   padding: 0.6rem;
   border-bottom: 1px solid #adbab1;
 }
+.knowledge {
+  margin: 2rem 0;
+  padding: clamp(1rem, 4vw, 2rem);
+  background: #fff;
+  border: 1px solid #c1cbc3;
+  border-radius: 1rem;
+}
+.knowledge-heading,
+.document-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+.knowledge nav {
+  display: flex;
+  gap: 0.5rem;
+  border-bottom: 1px solid #c1cbc3;
+  padding-bottom: 0.75rem;
+}
+.knowledge button {
+  border: 1px solid #abbeb4;
+  background: #f2f4ee;
+  color: #172a29;
+  border-radius: 0.45rem;
+}
+.knowledge button[aria-pressed="true"],
+.knowledge button[type="submit"] {
+  background: #175144;
+  color: white;
+}
+.knowledge button:disabled {
+  opacity: 0.6;
+}
+.knowledge textarea {
+  width: 100%;
+  font: inherit;
+  padding: 0.75rem;
+  border: 1px solid #80938a;
+  border-radius: 0.45rem;
+  resize: vertical;
+}
+.knowledge details,
+.document-list li {
+  border-top: 1px solid #dbe2dd;
+  padding: 0.8rem 0;
+}
+.document-list {
+  list-style: none;
+  padding: 0;
+}
+.knowledge-answer p {
+  white-space: pre-wrap;
+}
+.knowledge summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}

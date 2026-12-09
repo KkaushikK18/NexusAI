@@ -256,3 +256,106 @@ def test_parallel_reservations(database: str, monkeypatch: pytest.MonkeyPatch) -
         f"/api/v1/workspaces/{space}/llm/usage", headers=headers(subject)
     ).json()
     assert usage["attempts"] == 1 and usage["budget_tokens"] == 7
+
+
+def test_knowledge_baseline(database: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    from nexus.knowledge.worker import process
+
+    monkeypatch.setenv("NEXUS_LLM_PROVIDER", "mock")
+    owner = headers("knowledge-owner")
+    outsider = headers("knowledge-other")
+    created = api.post(
+        "/api/v1/workspaces", headers=owner, json={"name": "Knowledge baseline"}
+    )
+    workspace = created.json()["id"]
+    base = f"/api/v1/workspaces/{workspace}/knowledge"
+    labels = [
+        (
+            "warehouse.md",
+            "West warehouse replenishment arrived seven days late.",
+            "How late was West warehouse replenishment?",
+        ),
+        (
+            "refunds.md",
+            "Refund policy permits returns within thirty days.",
+            "What does the refund policy say?",
+        ),
+        (
+            "marketing.csv",
+            "campaign,conversions\nSpring campaign,110 conversions",
+            "How many spring campaign conversions?",
+        ),
+    ]
+    ids = []
+    for name, paragraph, _ in labels:
+        response = api.post(
+            base + "/documents", headers=owner, files={"file": (name, paragraph)}
+        )
+        assert response.status_code == 202, response.text
+        assert response.json()["state"] == "queued"
+        ids.append(response.json()["id"])
+    duplicate = api.post(
+        base + "/documents", headers=owner, files={"file": labels[0][:2]}
+    )
+    assert duplicate.json()["id"] == ids[0]
+    assert api.get(base + "/documents", headers=outsider).status_code == 404
+    user = api.get("/api/v1/me", headers=outsider).json()["user_id"]
+    assert (
+        api.put(
+            f"/api/v1/workspaces/{workspace}/members/{user}",
+            headers=owner,
+            json={"role": "viewer"},
+        ).status_code
+        == 200
+    )
+    assert api.get(base + "/documents", headers=outsider).status_code == 200
+    assert (
+        api.post(
+            base + "/documents",
+            headers=outsider,
+            files={"file": ("secret.md", "denied")},
+        ).status_code
+        == 403
+    )
+    assert (
+        api.post(
+            base + "/ask", headers=outsider, json={"question": labels[0][2]}
+        ).status_code
+        == 403
+    )
+    assert (
+        api.post(base + "/ask", headers=owner, json={"question": labels[0][2]}).json()[
+            "citations"
+        ]
+        == []
+    )
+    assert (
+        api.post(
+            base + "/documents", headers=owner, files={"file": ("blank.txt", "   ")}
+        ).status_code
+        == 202
+    )
+    with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as db:
+        for _ in range(4):
+            assert process(db)
+        assert not process(db)
+    assert [
+        doc["state"] for doc in api.get(base + "/documents", headers=owner).json()
+    ].count("failed") == 1
+    for name, _, question in labels:
+        answer = api.post(base + "/ask", headers=owner, json={"question": question})
+        assert answer.status_code == 200, answer.text
+        assert answer.json()["citations"][0]["name"] == name
+    assert (
+        api.post(
+            base + "/ask", headers=owner, json={"question": "What is photosynthesis?"}
+        ).json()["citations"]
+        == []
+    )
+    assert api.delete(base + "/documents/" + ids[0], headers=owner).status_code == 204
+    assert (
+        api.post(base + "/ask", headers=owner, json={"question": labels[0][2]}).json()[
+            "citations"
+        ]
+        == []
+    )

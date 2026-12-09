@@ -1,6 +1,6 @@
 # NexusAI implementation roadmap
 
-Phases 0 and 1 are complete. Phase 2 is implemented and locally verified. Its hosted-provider smoke test awaits a configured API key. The next implementation phase is Phase 3 (baseline RAG).
+Phases 0–3 are implemented and verified locally. Phase 4 (advanced retrieval) is next.
 
 ## PHASE 0 — Engineering foundation
 

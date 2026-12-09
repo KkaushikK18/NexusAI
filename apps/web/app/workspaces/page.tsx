@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import KnowledgePanel from "./knowledge-panel";
 import ModelPanel from "./model-panel";
 type Space = { id: string; name: string; role: string };
 type Sales = { month: string; orders: number; gross_cents: number };
@@ -90,6 +91,17 @@ export default function Workspaces() {
                 ))}
               </select>
             </label>
+            {spaces
+              .filter((s) => s.id === selected)
+              .map((s) => (
+                <KnowledgePanel
+                  key={s.id}
+                  space={s.id}
+                  token={token}
+                  ask={s.role !== "viewer"}
+                  write={["administrator", "operator"].includes(s.role)}
+                />
+              ))}
             {sales.length > 0 && (
               <table>
                 <caption>Monthly gross sales</caption>

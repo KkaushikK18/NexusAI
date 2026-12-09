@@ -1,7 +1,9 @@
 name: nexusai
 services:
   postgres:
-    image: postgres:17-alpine
+    build:
+      context: infrastructure/docker
+      dockerfile: postgres.Dockerfile
     profiles: [core]
     environment:
       POSTGRES_USER: nexus

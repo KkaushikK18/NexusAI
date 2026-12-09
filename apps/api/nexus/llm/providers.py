@@ -29,7 +29,13 @@ class MockProvider:
         self, request: Generation, prompt: Prompt
     ) -> AsyncGenerator[str | Usage]:
         words = request.objective.lower()
-        if prompt.schema:
+        if request.prompt == "grounded":
+            passage = json.loads(request.objective)["passages"][0]
+            value = json.dumps(
+                {"answer": passage["excerpt"][:300], "sources": [passage["source"]]},
+                ensure_ascii=False,
+            )
+        elif prompt.schema:
             label = "other"
             if any(w in words for w in ("sales", "trend", "revenue", "analy")):
                 label = "analysis"
@@ -67,7 +73,7 @@ class GeminiProvider:
             fmt = {
                 "type": "json_schema",
                 "json_schema": {
-                    "name": "intent",
+                    "name": prompt.schema.__name__,
                     "strict": True,
                     "schema": prompt.schema.model_json_schema(),
                 },

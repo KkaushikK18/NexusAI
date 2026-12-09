@@ -7,3 +7,5 @@ The API and web application run on the Windows host. Compose runs the stateful s
 Future domain modules will share one application deployment. Workers will call the same application services from a separate process. Workspace authorization belongs at service and persistence boundaries. The authenticated workspace API now enforces capabilities and PostgreSQL row policies. See [workspace boundaries](adr/0003-workspace-boundaries.md) for the identity, business schema and read-only view design.
 
 The workspace model gateway shares one asynchronous provider interface across JSON and streaming responses. PostgreSQL reservations bound workspace usage across workers. See [the gateway decision](adr/0004-model-gateway.md).
+
+Phase 3 adds a PostgreSQL-backed ingestion worker and exact pgvector search. See [the ingestion decision](adr/0005-document-ingestion.md).
