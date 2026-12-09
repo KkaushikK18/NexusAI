@@ -1,6 +1,6 @@
 # NexusAI implementation roadmap
 
-Phases 0–8 are implemented locally. Phase 9 covers research and verification.
+Phases 0–9 are implemented locally. Phase 10 covers memory and context.
 
 ## PHASE 0 — Engineering foundation
 

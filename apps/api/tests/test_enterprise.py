@@ -154,6 +154,26 @@ def test_enterprise(database: str, tmp_path: Path) -> None:
         api.post(f"{base}/{second}/analytics", headers=owner, json=question).status_code
         == 404
     )
+    research = api.post(
+        route + "/research",
+        headers=other,
+        json={"objective": "Verify monthly gross sales"},
+    )
+    assert research.status_code == 201
+    report_data = research.json()
+    assert list(report_data["monthly_gross_cents"].values()) == list(
+        manifest["scenarios"][0]["expected_values"].values()
+    )
+    calculation = next(e for e in report_data["evidence"] if e["kind"] == "calculation")
+    first_value, last_value = report_data["monthly_gross_cents"].values()
+    assert (
+        calculation["content"]
+        == f"{last_value} - {first_value} = {last_value - first_value} cents"
+    )
+    assert (
+        api.get(route + "/research/evidence/" + calculation["id"], headers=owner).json()
+        == calculation
+    )
     assert len(manifest["scenarios"]) == 9
     assert (
         subprocess.run(

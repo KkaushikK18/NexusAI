@@ -16,6 +16,7 @@ from nexus.llm.routes import router as llm_router
 from nexus.mcp_tools.routes import router as mcp_router
 from nexus.orchestration.routes import router as workflow_router
 from nexus.probes import dependencies
+from nexus.research import router as research_router
 from nexus.workspace_service import WorkspaceError
 from nexus.workspaces import router
 
@@ -27,6 +28,7 @@ app.include_router(knowledge_router)
 app.include_router(agents_router)
 app.include_router(mcp_router)
 app.include_router(workflow_router)
+app.include_router(research_router)
 
 
 @app.exception_handler(GatewayError)

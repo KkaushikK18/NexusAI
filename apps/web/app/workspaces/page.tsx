@@ -4,6 +4,7 @@ import AnalyticsPanel from "./analytics-panel";
 import InvestigationPanel from "./investigation-panel";
 import KnowledgePanel from "./knowledge-panel";
 import ModelPanel from "./model-panel";
+import ResearchPanel from "./research-panel";
 import ToolsPanel from "./tools-panel";
 import WorkflowPanel from "./workflow-panel";
 type Space = { id: string; name: string; role: string };
@@ -130,7 +131,10 @@ export default function Workspaces() {
               )}
             {selected &&
               spaces.some((s) => s.id === selected && s.role !== "viewer") && (
-                <AnalyticsPanel key={selected} space={selected} token={token} />
+                <div key={selected}>
+                  <ResearchPanel space={selected} token={token} />
+                  <AnalyticsPanel space={selected} token={token} />
+                </div>
               )}
             {sales.length > 0 && (
               <table>
