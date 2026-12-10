@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Fragment,
   useEffect,
   useMemo,
   useRef,
@@ -129,20 +130,26 @@ export function CommandPalette({
             </p>
           ) : (
             filtered.map((command, index) => (
-              <button
-                key={command.id}
-                id={`command-${command.id}`}
-                type="button"
-                role="option"
-                aria-selected={index === active}
-                className="palette-item"
-                onMouseEnter={() => setActive(index)}
-                onClick={() => choose(index)}
-              >
-                <Icon name={command.icon} />
-                <span>{command.label}</span>
-                <span className="hint">{command.hint ?? command.group}</span>
-              </button>
+              <Fragment key={command.id}>
+                {index === 0 || filtered[index - 1].group !== command.group ? (
+                  <p className="palette-group" role="presentation">
+                    {command.group}
+                  </p>
+                ) : null}
+                <button
+                  id={`command-${command.id}`}
+                  type="button"
+                  role="option"
+                  aria-selected={index === active}
+                  className="palette-item"
+                  onMouseEnter={() => setActive(index)}
+                  onClick={() => choose(index)}
+                >
+                  <Icon name={command.icon} />
+                  <span>{command.label}</span>
+                  <span className="hint">{command.hint ?? command.group}</span>
+                </button>
+              </Fragment>
             ))
           )}
         </div>
