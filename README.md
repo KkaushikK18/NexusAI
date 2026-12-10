@@ -7,12 +7,12 @@ NexusAI is an enterprise investigation and execution platform under development.
 Use Docker Desktop with Linux containers, uv, Python 3.14 and Node 22. From the repository root, run once:
 
 ```powershell
-Copy-Item .env.example .env
 uv sync --directory apps/api --locked
+uv run --directory apps/api python -m nexus.local init-env
 npm.cmd --prefix apps/web ci
 ```
 
-The example database credential is for this loopback-only development profile. If you customize it before first launch, update both PostgreSQL variables in .env. Start Docker Desktop, then run:
+The setup generates a unique database credential in your ignored local `.env`. Existing configuration stays intact. Start Docker Desktop, then run:
 
 ```powershell
 docker compose --profile core up -d --build --wait
@@ -116,3 +116,5 @@ For hosted password sign-in, set `NEXUS_AUTH_MODE=password`, configure `NEXUS_PU
 For organization sign-in instead, use `NEXUS_AUTH_MODE=oidc` and configure the HTTPS public origin. Register a confidential OIDC web client with PKCE, RS256 ID tokens, and client_secret_basic. Set `OIDC_ISSUER`, `OIDC_JWKS_URL`, `OIDC_AUTHORIZATION_URL`, `OIDC_TOKEN_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, and the separate API `OIDC_AUDIENCE`. Register the exact redirect URI `https://<console-host>/api/v1/session/callback`.
 
 Local verification passed with 38 backend tests, Ruff, mypy, Biome, TypeScript and the production Next.js build. Chromium verified sign-in, role-specific visibility, session sharing and sign-out for all four Meridian accounts. Hosted password sign-in was not exercised.
+
+Credential setup verification passed locally. Fresh setup generated matching database settings and preserved an existing .env on repeat. All 38 backend tests, static checks, and the production web build passed.

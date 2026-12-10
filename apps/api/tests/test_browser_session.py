@@ -2,6 +2,7 @@ import base64
 import hashlib
 import json
 import os
+import secrets
 from datetime import UTC, datetime, timedelta
 from unittest.mock import Mock
 from urllib.parse import parse_qs, urlsplit
@@ -35,7 +36,7 @@ def session_cache(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_password_browser_roles() -> None:
     _, address = str(uuid4()).split("-", 1)
     origin = {"Origin": "http://127.0.0.1:3000"}
-    shared_password = "Private-fixture-credential"
+    shared_password = secrets.token_urlsafe(24)
     roles = ("administrator", "analyst", "operator", "viewer")
     identities = {}
     with psycopg.connect(os.environ["DATABASE_URL"]) as db:
@@ -85,7 +86,7 @@ def test_password_browser_roles() -> None:
             assert client.post(START + "/logout").status_code == 403
             if role == "administrator":
                 with psycopg.connect(os.environ["DATABASE_URL"]) as db:
-                    store_password(db, uid, email, "Changed-private-fixture")
+                    store_password(db, uid, email, secrets.token_urlsafe(24))
                 assert client.get("/api/v1/me").status_code == 401
             assert client.post(START + "/logout", headers=origin).status_code == 204
             assert (
@@ -101,13 +102,14 @@ def test_password_browser_roles() -> None:
 def test_oidc_cookie_flow(monkeypatch: pytest.MonkeyPatch) -> None:
     issuer = "https://identity.example.test"
     origin = "https://nexus.example.test"
+    client_secret = secrets.token_urlsafe(24)
     settings = {
         "NEXUS_AUTH_MODE": "oidc",
         "NEXUS_PUBLIC_ORIGIN": origin,
         "OIDC_ISSUER": issuer,
         "OIDC_JWKS_URL": issuer + "/keys",
         "OIDC_CLIENT_ID": "browser",
-        "OIDC_CLIENT_SECRET": "fixture-secret",
+        "OIDC_CLIENT_SECRET": client_secret,
         "OIDC_AUTHORIZATION_URL": issuer + "/authorize",
         "OIDC_TOKEN_URL": issuer + "/token",
     }
@@ -147,7 +149,7 @@ def test_oidc_cookie_flow(monkeypatch: pytest.MonkeyPatch) -> None:
 
         def token_request(url: str, **kwargs: object) -> Mock:
             assert url == issuer + "/token"
-            assert kwargs["auth"] == ("browser", "fixture-secret")
+            assert kwargs["auth"] == ("browser", client_secret)
             data = kwargs["data"]
             assert isinstance(data, dict)
             hashed = hashlib.sha256(data["code_verifier"].encode()).digest()

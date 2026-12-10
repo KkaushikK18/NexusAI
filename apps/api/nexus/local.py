@@ -19,6 +19,25 @@ from nexus.passwords import SALT_BYTES, email_key, password_hash
 ROOT = Path(__file__).resolve().parents[3]
 
 
+def init_env() -> None:
+    path = ROOT / ".env"
+    if path.exists():
+        print("Local .env already exists and was left unchanged.")
+        return
+    value = secrets.token_urlsafe(36)
+    local = {
+        "POSTGRES_PASSWORD": value,
+        "DATABASE_URL": f"postgresql://nexus:{value}@127.0.0.1:55432/nexus",
+    }
+    template = (ROOT / ".env.example").read_text(encoding="utf8").splitlines()
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf8") as out:
+        for line in template:
+            name = line.partition("=")[0]
+            out.write((f"{name}={local[name]}" if name in local else line) + "\n")
+    print("Created .env with a random local database credential.")
+
+
 def bootstrap() -> None:
     load_dotenv(ROOT / ".env")
     path = ROOT / ".env.runtime"
@@ -202,7 +221,8 @@ def set_password(email: str, workspace: str | None, role: str | None) -> None:
 def main() -> None:
     args = argparse.ArgumentParser()
     args.add_argument(
-        "command", choices=["bootstrap", "token", "setup-passwords", "set-password"]
+        "command",
+        choices=["init-env", "bootstrap", "token", "setup-passwords", "set-password"],
     )
     args.add_argument("subject", nargs="?")
     args.add_argument("--workspace")
@@ -210,7 +230,9 @@ def main() -> None:
         "--role", choices=["viewer", "analyst", "operator", "administrator"]
     )
     options = args.parse_args()
-    if options.command == "bootstrap":
+    if options.command == "init-env":
+        init_env()
+    elif options.command == "bootstrap":
         bootstrap()
     elif options.command == "setup-passwords":
         setup_passwords()

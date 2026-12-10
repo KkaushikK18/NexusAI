@@ -1,5 +1,6 @@
 import json
 import os
+import secrets
 import subprocess
 import sys
 from collections.abc import Iterator
@@ -20,7 +21,7 @@ from nexus.main import app
 from nexus.workspaces import engine
 
 api = TestClient(app)
-SECRET = "integration-only-ephemeral-test-secret-123456"
+SECRET = secrets.token_urlsafe(48)
 
 
 def headers(
