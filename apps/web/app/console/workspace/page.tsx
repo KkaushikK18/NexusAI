@@ -603,7 +603,7 @@ export default function WorkspacePage() {
             value={tab}
             onChange={setTab}
             items={[
-              { id: "investigate", label: "Investigate" },
+              { id: "investigate", label: "Ask the agent" },
               { id: "ask", label: "Ask documents" },
             ]}
           />
