@@ -29,6 +29,10 @@ npm.cmd --prefix apps/web run dev
 
 Open [System status](http://127.0.0.1:3000) or [API documentation](http://127.0.0.1:8001/docs). Set NEXUS_API_URL in apps/web/.env.local if the API address changes. Stop the host processes with Ctrl+C in their terminals. Run `docker compose --profile core down` to stop the dependencies and retain database data.
 
+## Web interface
+
+The landing page at `/` describes the product and reads the API readiness probe. The console at `/console` is where work happens: paste an access token issued by `python -m nexus.local token <subject>`, and the shell keeps it for the browser tab only. Console sections are Overview, Workspace (investigations and document questions), Tasks (saved plans), Knowledge, Sales data, Reports, Memory, Tools and Settings. Press `Cmd/Ctrl+K` or `/` for the command palette. Theme preference is stored in a cookie and rendered by the server, so there is no flash on load.
+
 ## Demonstrate a dependency outage
 
 ```powershell
