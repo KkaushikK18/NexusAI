@@ -2,6 +2,7 @@
 import { useState } from "react";
 import ActionsPanel from "./actions-panel";
 import AnalyticsPanel from "./analytics-panel";
+import EvaluationPanel from "./evaluation-panel";
 import InvestigationPanel from "./investigation-panel";
 import KnowledgePanel from "./knowledge-panel";
 import MemoryPanel from "./memory-panel";
@@ -139,6 +140,9 @@ export default function Workspaces() {
                       s.id === selected &&
                       ["operator", "administrator"].includes(s.role),
                   ) && <ActionsPanel space={selected} token={token} />}
+                  {spaces.some(
+                    (s) => s.id === selected && s.role === "administrator",
+                  ) && <EvaluationPanel space={selected} token={token} />}
                   <MemoryPanel
                     space={selected}
                     token={token}

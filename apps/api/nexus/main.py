@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 from nexus.actions import router as actions_router
 from nexus.agents.routes import router as agents_router
 from nexus.analytics import router as analytics_router
+from nexus.evaluation import router as evaluation_router
 from nexus.knowledge.routes import router as knowledge_router
 from nexus.llm.contracts import GatewayError
 from nexus.llm.routes import router as llm_router
@@ -42,6 +43,7 @@ app.add_middleware(RequestLimits)
 app.include_router(router)
 app.include_router(actions_router)
 app.include_router(analytics_router)
+app.include_router(evaluation_router)
 app.include_router(llm_router)
 app.include_router(knowledge_router)
 app.include_router(agents_router)

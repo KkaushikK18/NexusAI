@@ -58,7 +58,7 @@ def reserve(
         ).one()
         if used + ceiling > int(os.getenv("NEXUS_DAILY_TOKEN_LIMIT", "100000")):
             raise GatewayError(429, "workspace_token_budget")
-        if active >= 2 or recent >= 20:
+        if active >= 2 or recent >= int(os.getenv("NEXUS_MODEL_RATE_PER_MINUTE", "20")):
             raise GatewayError(429, "workspace_rate_limit")
         db.execute(
             text("""INSERT INTO identity.model_attempts(id,run_id,workspace_id,provider,model,prompt,version,reserved,charged)

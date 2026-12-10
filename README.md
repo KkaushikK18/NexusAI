@@ -88,3 +88,5 @@ See the [Phase 1 walkthrough](docs/PHASE_1.md) for local sign-in, workspace crea
 [Phase 12 multimodal retrieval, OCR and page previews](docs/PHASE_12.md)
 
 [Phase 13 threat model, security tests and deployment review](docs/PHASE_13.md)
+
+[Phase 14 evaluation datasets, replay commands and dashboard](docs/PHASE_14.md)

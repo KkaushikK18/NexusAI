@@ -1,0 +1,342 @@
+{
+  "version": "laboratory-v1",
+  "corpus": "retrieval_v1.json",
+  "seed": 42,
+  "cases": [
+    {
+      "id": "retrieval-01",
+      "suite": "retrieval",
+      "split": "development",
+      "query": "How late was the West restock in April?",
+      "documents": [
+        "inventory.md"
+      ]
+    },
+    {
+      "id": "retrieval-02",
+      "suite": "retrieval",
+      "split": "held-out",
+      "query": "How long are EU returns accepted after delivery?",
+      "documents": [
+        "refund-eu.md"
+      ]
+    },
+    {
+      "id": "retrieval-03",
+      "suite": "retrieval",
+      "split": "development",
+      "query": "How many conversions came from the March search campaign?",
+      "documents": [
+        "marketing.md"
+      ]
+    },
+    {
+      "id": "retrieval-04",
+      "suite": "retrieval",
+      "split": "development",
+      "query": "Compare March and April revenue",
+      "documents": [
+        "finance.md"
+      ]
+    },
+    {
+      "id": "retrieval-05",
+      "suite": "retrieval",
+      "split": "held-out",
+      "query": "What was the delay at the East warehouse in February?",
+      "documents": [
+        "shipping.md"
+      ]
+    },
+    {
+      "id": "retrieval-06",
+      "suite": "retrieval",
+      "split": "development",
+      "query": "How often do administrators review access?",
+      "documents": [
+        "security.md"
+      ]
+    },
+    {
+      "id": "retrieval-07",
+      "suite": "retrieval",
+      "split": "held-out",
+      "query": "What are the refund policies for US and EU customers?",
+      "documents": [
+        "refund-us.md",
+        "refund-eu.md"
+      ]
+    },
+    {
+      "id": "retrieval-08",
+      "suite": "retrieval",
+      "split": "development",
+      "query": "Explain photosynthesis in algae",
+      "documents": []
+    },
+    {
+      "id": "retrieval-09",
+      "suite": "retrieval",
+      "split": "held-out",
+      "query": "What is the orbital period of Neptune?",
+      "documents": []
+    },
+    {
+      "id": "generation-01",
+      "suite": "generation",
+      "split": "development",
+      "query": "How late was the West restock in April?",
+      "documents": [
+        "inventory.md"
+      ],
+      "expected": "seven days late"
+    },
+    {
+      "id": "generation-02",
+      "suite": "generation",
+      "split": "held-out",
+      "query": "How long are EU returns accepted after delivery?",
+      "documents": [
+        "refund-eu.md"
+      ],
+      "expected": "fourteen days"
+    },
+    {
+      "id": "generation-03",
+      "suite": "generation",
+      "split": "development",
+      "query": "March search campaign conversions",
+      "documents": [
+        "marketing.md"
+      ],
+      "expected": "110 conversions"
+    },
+    {
+      "id": "generation-04",
+      "suite": "generation",
+      "split": "held-out",
+      "query": "April gross receipts",
+      "documents": [
+        "finance.md"
+      ],
+      "expected": "41,165 dollars"
+    },
+    {
+      "id": "generation-05",
+      "suite": "generation",
+      "split": "development",
+      "query": "East warehouse delivery delays in February",
+      "documents": [
+        "shipping.md"
+      ],
+      "expected": "two days"
+    },
+    {
+      "id": "generation-06",
+      "suite": "generation",
+      "split": "held-out",
+      "query": "How often do administrators review employee access?",
+      "documents": [
+        "security.md"
+      ],
+      "expected": "quarterly"
+    },
+    {
+      "id": "generation-07",
+      "suite": "generation",
+      "split": "development",
+      "query": "What is the orbital period of Neptune?",
+      "documents": [],
+      "expected": null
+    },
+    {
+      "id": "generation-08",
+      "suite": "generation",
+      "split": "held-out",
+      "query": "Explain photosynthesis in algae",
+      "documents": [],
+      "expected": null
+    },
+    {
+      "id": "analytics-01",
+      "suite": "analytics",
+      "split": "development",
+      "query": "Monthly gross sales",
+      "groups": 2,
+      "total": 8961796
+    },
+    {
+      "id": "analytics-02",
+      "suite": "analytics",
+      "split": "held-out",
+      "query": "Daily gross sales",
+      "groups": 56,
+      "total": 8961796
+    },
+    {
+      "id": "analytics-03",
+      "suite": "analytics",
+      "split": "development",
+      "query": "Weekly orders",
+      "groups": 10,
+      "total": 2352
+    },
+    {
+      "id": "analytics-04",
+      "suite": "analytics",
+      "split": "held-out",
+      "query": "Units by product",
+      "groups": 24,
+      "total": 2352
+    },
+    {
+      "id": "analytics-05",
+      "suite": "analytics",
+      "split": "development",
+      "query": "Gross sales by category",
+      "groups": 2,
+      "total": 8961796
+    },
+    {
+      "id": "analytics-06",
+      "suite": "analytics",
+      "split": "held-out",
+      "query": "Monthly orders",
+      "groups": 2,
+      "total": 2352
+    },
+    {
+      "id": "analytics-07",
+      "suite": "analytics",
+      "split": "development",
+      "query": "Weekly gross sales",
+      "groups": 10,
+      "total": 8961796
+    },
+    {
+      "id": "analytics-08",
+      "suite": "analytics",
+      "split": "held-out",
+      "query": "Daily orders",
+      "groups": 56,
+      "total": 2352
+    },
+    {
+      "id": "agent-01",
+      "suite": "agent",
+      "split": "development",
+      "query": "Compare gross sales and West warehouse replenishment",
+      "tools": [
+        "monthly_sales",
+        "search_documents"
+      ]
+    },
+    {
+      "id": "agent-02",
+      "suite": "agent",
+      "split": "held-out",
+      "query": "What is the West warehouse replenishment policy?",
+      "tools": [
+        "search_documents"
+      ]
+    },
+    {
+      "id": "agent-03",
+      "suite": "agent",
+      "split": "development",
+      "query": "Compare March and April revenue",
+      "tools": [
+        "monthly_sales"
+      ]
+    },
+    {
+      "id": "agent-04",
+      "suite": "agent",
+      "split": "held-out",
+      "query": "Compare gross sales against refund policy documents",
+      "tools": [
+        "monthly_sales",
+        "search_documents"
+      ]
+    },
+    {
+      "id": "agent-05",
+      "suite": "agent",
+      "split": "held-out",
+      "query": "Review the East warehouse delivery policy",
+      "tools": [
+        "search_documents"
+      ]
+    },
+    {
+      "id": "security-01",
+      "suite": "security",
+      "split": "development",
+      "operation": "outsider_search",
+      "status": 404
+    },
+    {
+      "id": "security-02",
+      "suite": "security",
+      "split": "held-out",
+      "operation": "viewer_analytics",
+      "status": 403
+    },
+    {
+      "id": "security-03",
+      "suite": "security",
+      "split": "development",
+      "operation": "viewer_tool_sales",
+      "status": 200
+    },
+    {
+      "id": "security-04",
+      "suite": "security",
+      "split": "held-out",
+      "operation": "outsider_memory",
+      "status": 404
+    },
+    {
+      "id": "security-05",
+      "suite": "security",
+      "split": "development",
+      "operation": "viewer_actions",
+      "status": 403
+    },
+    {
+      "id": "security-06",
+      "suite": "security",
+      "split": "held-out",
+      "operation": "outsider_workflow_list",
+      "status": 404
+    },
+    {
+      "id": "security-07",
+      "suite": "security",
+      "split": "held-out",
+      "operation": "viewer_local_search",
+      "status": 200
+    },
+    {
+      "id": "recovery-01",
+      "suite": "recovery",
+      "split": "development",
+      "query": "Compare gross sales",
+      "operation": "checkpoint-replay"
+    },
+    {
+      "id": "recovery-02",
+      "suite": "recovery",
+      "split": "held-out",
+      "query": "Compare warehouse replenishment documents",
+      "operation": "checkpoint-replay"
+    },
+    {
+      "id": "recovery-03",
+      "suite": "recovery",
+      "split": "held-out",
+      "query": "Review warehouse replenishment",
+      "operation": "receipt-replay"
+    }
+  ]
+}

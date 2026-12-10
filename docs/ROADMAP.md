@@ -1,6 +1,6 @@
 # NexusAI implementation roadmap
 
-Phases 0–13 are implemented locally. Phase 14 covers the evaluation laboratory.
+Phases 0–14 are implemented locally. Phase 15 covers fine-tuning and inference.
 
 ## PHASE 0 — Engineering foundation
 

@@ -1,3 +1,4 @@
+import os
 from uuid import UUID, uuid4
 
 from sqlalchemy import text
@@ -21,7 +22,9 @@ def begin(identity: tuple[str, str], workspace: UUID, server: str, name: str) ->
            AND started_at>now()-interval '1 minute'"""),
             {"w": workspace},
         )
-        if count is not None and count >= 30:
+        if count is not None and count >= int(
+            os.getenv("NEXUS_TOOL_RATE_PER_MINUTE", "30")
+        ):
             raise GatewayError(429, "tool_rate_limit")
         db.execute(
             text(
