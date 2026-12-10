@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import ActionsPanel from "./actions-panel";
 import AnalyticsPanel from "./analytics-panel";
 import InvestigationPanel from "./investigation-panel";
 import KnowledgePanel from "./knowledge-panel";
@@ -133,6 +134,11 @@ export default function Workspaces() {
             {selected &&
               spaces.some((s) => s.id === selected && s.role !== "viewer") && (
                 <div key={selected}>
+                  {spaces.some(
+                    (s) =>
+                      s.id === selected &&
+                      ["operator", "administrator"].includes(s.role),
+                  ) && <ActionsPanel space={selected} token={token} />}
                   <MemoryPanel
                     space={selected}
                     token={token}

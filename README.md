@@ -82,3 +82,5 @@ See the [Phase 1 walkthrough](docs/PHASE_1.md) for local sign-in, workspace crea
 [Phase 9 workspace research, evidence verification and report exports](docs/PHASE_9.md)
 
 [Phase 10 memory, context budgeting and evaluation](docs/PHASE_10.md)
+
+[Phase 11 approvals, execution receipts and recovery](docs/PHASE_11.md)

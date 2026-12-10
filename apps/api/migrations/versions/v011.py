@@ -53,19 +53,36 @@ def upgrade() -> None:
       FOREIGN KEY(workspace_id,operation_id) REFERENCES execution.actions(workspace_id,id)
     );
     """)
-    for table in ("execution.actions", "execution.approvals", "execution.receipts",
-                  "execution.events", "business.tickets"):
+    for table in (
+        "execution.actions",
+        "execution.approvals",
+        "execution.receipts",
+        "execution.events",
+        "business.tickets",
+    ):
         op.execute(f"""
         ALTER TABLE {table} ENABLE ROW LEVEL SECURITY;
         CREATE POLICY action_scope ON {table} USING (identity.allowed(workspace_id,'actions:operate'));
         GRANT SELECT ON {table} TO nexus_runtime;
         """)
     for table, columns, capability in (
-        ("execution.actions","workspace_id,id,tool,arguments,digest,evidence_ids,expires_at","operate"),
-        ("execution.approvals","workspace_id,action_id,tool,digest,expires_at,capability","approve"),
-        ("execution.receipts","workspace_id,action_id,ticket_id","operate"),
-        ("execution.events","workspace_id,action_id,status","operate"),
-        ("business.tickets","workspace_id,operation_id,id,title,department,description,priority,digest","operate"),
+        (
+            "execution.actions",
+            "workspace_id,id,tool,arguments,digest,evidence_ids,expires_at",
+            "operate",
+        ),
+        (
+            "execution.approvals",
+            "workspace_id,action_id,tool,digest,expires_at,capability",
+            "approve",
+        ),
+        ("execution.receipts", "workspace_id,action_id,ticket_id", "operate"),
+        ("execution.events", "workspace_id,action_id,status", "operate"),
+        (
+            "business.tickets",
+            "workspace_id,operation_id,id,title,department,description,priority,digest",
+            "operate",
+        ),
     ):
         op.execute(f"""
         CREATE POLICY insert_scope ON {table} FOR INSERT WITH CHECK (identity.allowed(workspace_id,'actions:{capability}'));
