@@ -12,6 +12,7 @@ import {
 } from "../../components/ui";
 import { errorText, request, spacePath } from "../../lib/api";
 import { dateTime, usdFromCents } from "../../lib/format";
+import { canGenerate } from "../../lib/permissions";
 import { useActiveWorkspace } from "../../lib/session";
 import type { ResearchReport } from "../../lib/types";
 
@@ -27,7 +28,7 @@ export default function ReportsPage() {
   const [error, setError] = useState("");
 
   const loadHistory = useCallback(async () => {
-    if (!active) return;
+    if (!active || !canGenerate(active.space.role)) return;
     try {
       const list = await request<Entry[]>(
         spacePath(active.space.id, "/research"),
@@ -69,7 +70,8 @@ export default function ReportsPage() {
   useEffect(() => {
     if (!active || entries === null) return;
     const wanted = new URLSearchParams(window.location.search).get("id");
-    if (wanted && !report) void open(wanted);
+    if (wanted && !report && entries.some((entry) => entry.id === wanted))
+      void open(wanted);
   }, [active, entries, open, report]);
 
   if (!active) {
@@ -82,6 +84,16 @@ export default function ReportsPage() {
       </div>
     );
   }
+
+  if (!canGenerate(active.space.role))
+    return (
+      <div className="page">
+        <PageHeader title="Reports" />
+        <EmptyState icon="reports" title="Analyst access required">
+          Choose a workspace where you can run and view research.
+        </EmptyState>
+      </div>
+    );
 
   async function generate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

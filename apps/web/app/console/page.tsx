@@ -12,7 +12,7 @@ import {
 } from "../components/ui";
 import { request, spacePath } from "../lib/api";
 import { count, shortDate, usd } from "../lib/format";
-import { canAudit } from "../lib/permissions";
+import { canAudit, canGenerate } from "../lib/permissions";
 import { useActiveWorkspace } from "../lib/session";
 import type {
   Document,
@@ -63,8 +63,13 @@ function useOverview() {
 
     load<Document[]>("/knowledge/documents", setDocuments);
     load<Tool[]>("/tools", setTools);
-    load<Workflow[]>("/workflows", setRuns);
-    load<ReportSummary[]>("/research", setReports);
+    if (canGenerate(space.role)) {
+      load<Workflow[]>("/workflows", setRuns);
+      load<ReportSummary[]>("/research", setReports);
+    } else {
+      setRuns({ data: [], error: false });
+      setReports({ data: [], error: false });
+    }
     if (canAudit(space.role)) {
       load<Usage>("/llm/usage", setUsage);
     } else {

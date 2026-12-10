@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import PagePreview from "../../workspaces/page-preview";
 import {
   useEffect,
   useRef,
@@ -111,7 +113,7 @@ function InvestigationView() {
 
   async function run(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!active || objective.trim().length < 3) return;
+    if (!allowed || running || objective.trim().length < 3) return;
     setRunning(true);
     setError("");
     setEvents([]);
@@ -119,15 +121,22 @@ function InvestigationView() {
     const controller = new AbortController();
     abortRef.current = controller;
     try {
+      let completed = false;
       await streamJson<Frame>(spacePath(space.id, "/agents/investigate"), {
         token,
         body: { objective: objective.trim(), use_memory: useMemory },
         signal: controller.signal,
         onEvent: (frame) => {
-          if (frame.event === "done") setResult(frame);
-          else setEvents((current) => [...current, frame]);
+          if (frame.event === "done") {
+            completed = true;
+            setResult(frame);
+          } else setEvents((current) => [...current, frame]);
         },
       });
+      if (!completed && !controller.signal.aborted)
+        throw Error(
+          "The investigation stream ended before producing a result.",
+        );
     } catch (cause) {
       if (!controller.signal.aborted) {
         setError(errorText(cause, "The investigation could not finish."));
@@ -323,6 +332,9 @@ function AskView() {
   const [document, setDocument] = useState("");
   const [documents, setDocuments] = useState<Document[] | null>(null);
   const [answer, setAnswer] = useState<KnowledgeAnswer | null>(null);
+  const [preview, setPreview] = useState<{ doc: string; page: number } | null>(
+    null,
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -344,7 +356,11 @@ function AskView() {
 
   async function ask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!active || question.trim().length < 3) return;
+    if (busy || question.trim().length < 3) return;
+    const button = (event.nativeEvent as SubmitEvent)
+      .submitter as HTMLButtonElement | null;
+    const local = !canGenerate(space.role) || button?.value === "local";
+    setPreview(null);
     setBusy(true);
     setError("");
     setAnswer(null);
@@ -355,11 +371,14 @@ function AskView() {
       };
       if (document) payload.document_id = document;
       setAnswer(
-        await request<KnowledgeAnswer>(spacePath(space.id, "/knowledge/ask"), {
-          token,
-          method: "POST",
-          body: payload,
-        }),
+        await request<KnowledgeAnswer>(
+          spacePath(space.id, local ? "/knowledge/search" : "/knowledge/ask"),
+          {
+            token,
+            method: "POST",
+            body: payload,
+          },
+        ),
       );
     } catch (cause) {
       setError(errorText(cause, "The question could not be answered."));
@@ -390,7 +409,9 @@ function AskView() {
             onChange={(event) => setVariant(event.target.value)}
           >
             <option value="hybrid">Hybrid retrieval</option>
-            <option value="keyword">Keyword only</option>
+            <option value="lexical">Keyword only</option>
+            <option value="reranked">Hybrid with reranking</option>
+            <option value="corrective">Corrective retrieval</option>
             <option value="dense">Semantic only</option>
           </select>
           <select
@@ -408,17 +429,27 @@ function AskView() {
             ))}
           </select>
           <span className="spacer" />
+          {canGenerate(space.role) && (
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={busy || question.trim().length < 3}
+            >
+              {busy ? (
+                <Icon name="spinner" className="spin" />
+              ) : (
+                <Icon name="arrow" />
+              )}
+              {busy ? "Reading" : "Ask"}
+            </button>
+          )}
           <button
             type="submit"
-            className="btn btn-primary"
+            value="local"
+            className="btn btn-secondary"
             disabled={busy || question.trim().length < 3}
           >
-            {busy ? (
-              <Icon name="spinner" className="spin" />
-            ) : (
-              <Icon name="arrow" />
-            )}
-            {busy ? "Reading" : "Ask"}
+            Find evidence locally
           </button>
         </div>
       </form>
@@ -446,8 +477,9 @@ function AskView() {
             <p className="answer-text">{cited(answer.answer)}</p>
           ) : (
             <p className="muted">
-              No answer was produced. Try a narrower question or another
-              retrieval method.
+              {answer.citations.length
+                ? "Retrieved passages"
+                : "No matching evidence. Try a narrower question or another retrieval method."}
             </p>
           )}
           {answer.citations.length > 0 ? (
@@ -460,7 +492,24 @@ function AskView() {
                     <span className="dim mono">{citation.location}</span>
                     <Icon name="chevron" size={12} />
                   </summary>
-                  <div className="evidence-body">{citation.excerpt}</div>
+                  <div className="evidence-body">
+                    {citation.excerpt}
+                    {citation.page !== null && (
+                      <button
+                        type="button"
+                        className="btn btn-quiet btn-sm"
+                        onClick={() => {
+                          if (citation.page !== null)
+                            setPreview({
+                              doc: citation.document_id,
+                              page: citation.page,
+                            });
+                        }}
+                      >
+                        Inspect page {citation.page}
+                      </button>
+                    )}
+                  </div>
                 </details>
               ))}
             </div>
@@ -468,6 +517,25 @@ function AskView() {
         </section>
       ) : null}
 
+      {preview && (
+        <section className="panel">
+          <button
+            type="button"
+            className="btn btn-quiet"
+            onClick={() => setPreview(null)}
+          >
+            Close preview
+          </button>
+          <PagePreview
+            key={`${preview.doc}-${preview.page}`}
+            base={spacePath(space.id, "/knowledge")}
+            token={token}
+            doc={preview.doc}
+            page={preview.page}
+            ask={canGenerate(space.role)}
+          />
+        </section>
+      )}
       {!answer && !busy && !error ? (
         <EmptyState icon="knowledge" title="Answers stay close to the source">
           Ask a question and NexusAI returns the passages it used, with their
@@ -494,12 +562,14 @@ function WorkspaceAside() {
     })
       .then(setDocuments)
       .catch(() => setDocuments([]));
-    request<Workflow[]>(spacePath(space.id, "/workflows"), {
-      token,
-      signal: controller.signal,
-    })
-      .then((list) => setRuns(list.slice(0, 3)))
-      .catch(() => setRuns([]));
+    if (canGenerate(space.role)) {
+      request<Workflow[]>(spacePath(space.id, "/workflows"), {
+        token,
+        signal: controller.signal,
+      })
+        .then((list) => setRuns(list.slice(0, 3)))
+        .catch(() => setRuns([]));
+    }
     return () => controller.abort();
   }, [active]);
 
@@ -569,7 +639,8 @@ function WorkspaceAside() {
 }
 
 export default function WorkspacePage() {
-  const [tab, setTab] = useState("investigate");
+  const params = useSearchParams();
+  const [mode, setTab] = useState<string | null>(null);
   const active = useActiveWorkspace();
 
   if (!active) {
@@ -587,6 +658,10 @@ export default function WorkspacePage() {
     );
   }
 
+  const tab = !canGenerate(active.space.role)
+    ? "ask"
+    : (mode ?? (params.get("tab") === "ask" ? "ask" : "investigate"));
+
   return (
     <div className="page">
       <PageHeader
@@ -603,7 +678,9 @@ export default function WorkspacePage() {
             value={tab}
             onChange={setTab}
             items={[
-              { id: "investigate", label: "Investigate" },
+              ...(canGenerate(active.space.role)
+                ? [{ id: "investigate", label: "Ask the agent" }]
+                : []),
               { id: "ask", label: "Ask documents" },
             ]}
           />

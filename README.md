@@ -31,7 +31,7 @@ Open [System status](http://127.0.0.1:3000) or [API documentation](http://127.0.
 
 ## Web interface
 
-The landing page at `/` describes the product and reads the API readiness probe. The console at `/console` is where work happens: paste an access token issued by `python -m nexus.local token <subject>`, and the shell keeps it for the browser tab only. Console sections are Overview, Workspace (investigations and document questions), Tasks (saved plans), Knowledge, Sales data, Reports, Memory, Tools and Settings. Press `Cmd/Ctrl+K` or `/` for the command palette. Theme preference is stored in a cookie and rendered by the server, so there is no flash on load.
+The landing page at `/` describes the product and reads the API readiness probe. The console at `/console` is where work happens: paste an access token issued by `python -m nexus.local token <subject>`, and the shell keeps it for the browser tab only. Console sections are Overview, Workspace (investigations and document questions), Tasks (saved plans), Knowledge, Sales data, Reports, Memory, Tools, Settings, Controlled actions and Evaluation. Available controls depend on the active workspace role. Press `Cmd/Ctrl+K` or `/` for the command palette. Theme preference is stored in a cookie and rendered by the server, so there is no flash on load.
 
 ## Demonstrate a dependency outage
 
@@ -94,3 +94,7 @@ See the [Phase 1 walkthrough](docs/PHASE_1.md) for local sign-in, workspace crea
 [Phase 13 threat model, security tests and deployment review](docs/PHASE_13.md)
 
 [Phase 14 evaluation datasets, replay commands and dashboard](docs/PHASE_14.md)
+
+### Redesign verification
+
+The merged console was verified locally with all 36 backend tests, Ruff lint and formatting, strict mypy, Biome, TypeScript and a production Next.js build. Chromium checks covered bearer sign-in, sales queries, command palette, document OCR preview and cited pages, memory recall, evaluation, theme persistence and mobile navigation. Hosted Gemini operations were not called in the browser smoke check.

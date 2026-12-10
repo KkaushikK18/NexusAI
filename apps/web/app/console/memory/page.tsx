@@ -31,6 +31,7 @@ const KINDS: { value: MemoryKind; label: string }[] = [
 
 export default function MemoryPage() {
   const active = useActiveWorkspace();
+  const [editing, setEditing] = useState<string | null>(null);
   const [tab, setTab] = useState("entries");
   const [entries, setEntries] = useState<MemoryEntry[] | null>(null);
   const [templates, setTemplates] = useState<Record<string, string>>({});
@@ -55,7 +56,7 @@ export default function MemoryPage() {
   const admin = active ? canAdmin(active.space.role) : false;
 
   const load = useCallback(async () => {
-    if (!active) return;
+    if (!active || !generate) return;
     try {
       setEntries(
         await request<MemoryEntry[]>(spacePath(active.space.id, "/memory"), {
@@ -66,7 +67,7 @@ export default function MemoryPage() {
       setError(errorText(cause, "Could not load memory entries."));
       setEntries([]);
     }
-  }, [active]);
+  }, [active, generate]);
 
   useEffect(() => {
     void load();
@@ -124,6 +125,17 @@ export default function MemoryPage() {
       .map((claim, index) => ({ claim, index }))
       .filter((entry) => entry.claim.status === "supported") ?? [];
 
+  if (!generate) {
+    return (
+      <div className="page">
+        <PageHeader title="Memory" />
+        <EmptyState icon="memory" title="Analyst access required">
+          Workspace memory is available to analysts and operators.
+        </EmptyState>
+      </div>
+    );
+  }
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!active) return;
@@ -140,14 +152,23 @@ export default function MemoryPage() {
       if (kind === "procedural") body.template = template;
       if (kind === "episodic" || kind === "semantic") {
         body.report_id = reportId;
-        body.claim_index = claimIndex;
+        body.claim_index = supportedClaims.some(
+          (item) => item.index === claimIndex,
+        )
+          ? claimIndex
+          : (supportedClaims[0]?.index ?? 0);
       }
-      await request<{ id: string }>(spacePath(active.space.id, "/memory"), {
-        token: active.token,
-        method: "POST",
-        body,
-      });
-      setNotice("Memory saved.");
+      await request<{ id: string }>(
+        spacePath(active.space.id, editing ? `/memory/${editing}` : "/memory"),
+        {
+          token: active.token,
+          method: editing ? "PUT" : "POST",
+          body,
+        },
+      );
+      setNotice(editing ? "Memory replaced." : "Memory saved.");
+      setEditing(null);
+      setRecall(null);
       setNote("");
       await load();
     } catch (cause) {
@@ -170,6 +191,7 @@ export default function MemoryPage() {
       );
       if (!response.ok)
         throw new Error(`Invalidate failed (HTTP ${response.status}).`);
+      setRecall(null);
       setEntries(
         (current) =>
           current?.map((item) =>
@@ -181,6 +203,31 @@ export default function MemoryPage() {
     } catch (cause) {
       setError(errorText(cause, "Could not invalidate the entry."));
     }
+  }
+
+  async function remove(entry: MemoryEntry) {
+    if (!active || !window.confirm("Delete this memory permanently?")) return;
+    setError("");
+    try {
+      await request(spacePath(active.space.id, `/memory/${entry.id}`), {
+        token: active.token,
+        method: "DELETE",
+      });
+      setRecall(null);
+      await load();
+    } catch (error) {
+      setError(errorText(error, "Could not delete memory."));
+    }
+  }
+
+  function edit(entry: MemoryEntry) {
+    setEditing(entry.id);
+    setKind(entry.kind);
+    setNote(entry.kind === "conversation" ? entry.content : "");
+    setShared(entry.shared);
+    setReportId("");
+    setClaimIndex(0);
+    setTab("add");
   }
 
   async function recallItems(event: FormEvent<HTMLFormElement>) {
@@ -296,15 +343,35 @@ export default function MemoryPage() {
                               : entry.verification}
                         </td>
                         <td style={{ textAlign: "right" }}>
-                          {!dead && generate ? (
-                            <button
-                              type="button"
-                              className="btn btn-quiet btn-sm"
-                              onClick={() => void invalidate(entry)}
-                            >
-                              Invalidate
-                            </button>
-                          ) : null}
+                          {(!entry.shared || admin) && (
+                            <div className="row">
+                              {!entry.invalidated_at && (
+                                <button
+                                  type="button"
+                                  className="btn btn-quiet btn-sm"
+                                  onClick={() => edit(entry)}
+                                >
+                                  Replace
+                                </button>
+                              )}
+                              {!dead && (
+                                <button
+                                  type="button"
+                                  className="btn btn-quiet btn-sm"
+                                  onClick={() => void invalidate(entry)}
+                                >
+                                  Invalidate
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                className="btn btn-quiet btn-sm"
+                                onClick={() => void remove(entry)}
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          )}
                         </td>
                       </tr>
                     );
@@ -320,8 +387,20 @@ export default function MemoryPage() {
         <section role="tabpanel">
           {generate ? (
             <form className="card card-pad stack" onSubmit={save}>
+              {editing && (
+                <button
+                  type="button"
+                  className="btn btn-quiet"
+                  onClick={() => {
+                    setEditing(null);
+                    setNote("");
+                  }}
+                >
+                  Cancel replacement
+                </button>
+              )}
               <SectionHead
-                title="New entry"
+                title={editing ? "Replace entry" : "New entry"}
                 hint="Only approved procedures can be shared with the workspace."
               />
               <div className="grid grid-2">
@@ -417,7 +496,13 @@ export default function MemoryPage() {
                         <select
                           id="memory-claim"
                           className="select"
-                          value={claimIndex}
+                          value={
+                            supportedClaims.some(
+                              (item) => item.index === claimIndex,
+                            )
+                              ? claimIndex
+                              : supportedClaims[0].index
+                          }
                           onChange={(event) =>
                             setClaimIndex(Number(event.target.value))
                           }
@@ -447,13 +532,15 @@ export default function MemoryPage() {
                     checked={shared}
                     onChange={(event) => setShared(event.target.checked)}
                   />
-                  Share with every member of the workspace
+                  Share this procedure with eligible workspace members
                 </label>
               ) : null}
 
               <div className="row">
                 <span className="small dim">
-                  An entry of the same kind replaces the previous one.
+                  {editing
+                    ? "Saving invalidates the original entry."
+                    : "This creates a new entry."}
                 </span>
                 <button
                   type="submit"
@@ -462,7 +549,7 @@ export default function MemoryPage() {
                   disabled={busy}
                 >
                   <Icon name="plus" />
-                  Save memory
+                  {editing ? "Save replacement" : "Save memory"}
                 </button>
               </div>
             </form>
@@ -512,8 +599,10 @@ export default function MemoryPage() {
                   onChange={(event) => setStrategy(event.target.value)}
                 >
                   <option value="hybrid">Hybrid</option>
-                  <option value="keyword">Keyword</option>
-                  <option value="dense">Semantic</option>
+                  <option value="retrieval">Relevant entries</option>
+                  <option value="summary">Extractive summary</option>
+                  <option value="recent">Recent entries</option>
+                  <option value="full">Full entries</option>
                 </select>
               </div>
               <button

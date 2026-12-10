@@ -7,6 +7,7 @@ export type Document = {
   name: string;
   state: "queued" | "ready" | "failed";
   error: string | null;
+  uploaded_at: string;
 };
 
 export type Citation = {
@@ -15,10 +16,13 @@ export type Citation = {
   excerpt: string;
   location: string;
   ordinal: number;
+  document_id: string;
+  page: number | null;
+  modality: string;
 };
 
 export type KnowledgeAnswer = {
-  answer: string;
+  answer?: string;
   citations: Citation[];
   provider?: string;
   retrieval?: {

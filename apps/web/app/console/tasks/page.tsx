@@ -44,7 +44,7 @@ export default function TasksPage() {
   const allowed = active ? canGenerate(active.space.role) : false;
 
   const loadRuns = useCallback(async () => {
-    if (!active) return;
+    if (!active || !allowed) return;
     try {
       const list = await request<Workflow[]>(
         spacePath(active.space.id, "/workflows"),
@@ -63,7 +63,7 @@ export default function TasksPage() {
       setError(errorText(cause, "Could not load saved runs."));
       setRuns([]);
     }
-  }, [active]);
+  }, [active, allowed]);
 
   useEffect(() => {
     void loadRuns();
@@ -76,6 +76,16 @@ export default function TasksPage() {
       done: runs.filter((run) => run.status === "completed").length,
     };
   }, [runs]);
+
+  if (active && !allowed)
+    return (
+      <div className="page">
+        <PageHeader title="Tasks" />
+        <EmptyState icon="tasks" title="Analyst access required">
+          Choose a workspace where you can run investigations.
+        </EmptyState>
+      </div>
+    );
 
   function select(run: Workflow) {
     setSelected(run);

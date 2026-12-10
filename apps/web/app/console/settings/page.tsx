@@ -5,9 +5,11 @@ import { Icon } from "../../components/icons";
 import { Alert, KeyValue, PageHeader, SectionHead } from "../../components/ui";
 import { request } from "../../lib/api";
 import { useTheme } from "../../components/theme";
+import { canGenerate } from "../../lib/permissions";
+import ModelPanel from "./model-panel";
 import { useSession } from "../../lib/session";
 
-type Checks = { postgres: boolean; redis: boolean } | null;
+type Checks = { postgres: boolean; redis: boolean };
 
 export default function SettingsPage() {
   const { token, space, spaces, disconnect, error } = useSession();
@@ -158,8 +160,11 @@ export default function SettingsPage() {
         ) : (
           <div className="status-strip">
             <span className="item">
-              <span className="dot dot-ok" aria-hidden="true" />
-              API ready
+              <span
+                className={`dot ${checks.postgres && checks.redis ? "dot-ok" : "dot-bad"}`}
+                aria-hidden="true"
+              />
+              API {checks.postgres && checks.redis ? "ready" : "degraded"}
             </span>
             <span className="item">
               <span
@@ -179,6 +184,9 @@ export default function SettingsPage() {
         )}
       </section>
 
+      {token && space && canGenerate(space.role) && (
+        <ModelPanel space={space.id} token={token} />
+      )}
       <section className="panel stack-sm">
         <p className="eyebrow">Keyboard</p>
         <p className="small muted">

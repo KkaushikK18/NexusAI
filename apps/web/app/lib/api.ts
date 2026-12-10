@@ -44,7 +44,7 @@ export async function request<T>(
       response.status,
     );
   }
-  return (await response.json()) as T;
+  return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
 export function errorText(error: unknown, fallback: string): string {

@@ -28,6 +28,10 @@ TERMINAL = {"rejected", "expired", "succeeded", "failed"}
 CAPABILITY = "actions:approve"
 
 
+class DeliveryConflict(Exception):
+    """The approved binding no longer matches the destination state."""
+
+
 class Ticket(BaseModel):
     model_config = ConfigDict(extra="forbid")
     title: Annotated[
@@ -226,8 +230,8 @@ def destination(db: Connection, space: UUID, key: UUID, row: RowMapping) -> UUID
     )
     if existing:
         if existing["digest"] != row["digest"]:
-            raise HTTPException(
-                409, "Destination receipt has a different argument digest."
+            raise DeliveryConflict(
+                "Destination receipt has a different argument digest."
             )
         return UUID(str(existing["id"]))
     valid = db.scalar(
@@ -242,7 +246,7 @@ def destination(db: Connection, space: UUID, key: UUID, row: RowMapping) -> UUID
         return None
     ticket = Ticket.model_validate(row["arguments"])
     if row["tool"] != TOOL or binding(TOOL, ticket.model_dump()) != row["digest"]:
-        raise HTTPException(409, "Action binding changed.")
+        raise DeliveryConflict("Action binding changed.")
     ticket_id = uuid4()
     db.execute(
         text("""
@@ -283,9 +287,7 @@ def execute(space: UUID, key: UUID, identity: Identity) -> dict[str, object]:
             transition(db, space, key, "executing")
     try:
         ticket = deliver(identity, space, key)
-    except HTTPException as exc:
-        if exc.status_code != 409:
-            raise
+    except DeliveryConflict:
         with transaction(identity) as db:
             require(db, space, "actions:operate")
             if action(db, space, key, lock=True)["status"] not in TERMINAL:

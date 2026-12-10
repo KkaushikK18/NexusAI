@@ -18,8 +18,8 @@ const QUESTIONS = [
   "Monthly gross sales",
   "Daily orders",
   "Weekly units sold",
-  "Gross sales by region",
-  "Orders by channel",
+  "Gross sales by category",
+  "Units by product",
 ];
 
 function formatValue(unit: string, value: number | null): string {
@@ -45,6 +45,17 @@ export default function SalesDataPage() {
         <PageHeader eyebrow="Console" title="Sales data" />
         <EmptyState icon="data" title="Select a workspace">
           Warehouse questions run against the selected workspace.
+        </EmptyState>
+      </div>
+    );
+  }
+
+  if (active.space.role === "viewer") {
+    return (
+      <div className="page">
+        <PageHeader title="Sales data" />
+        <EmptyState icon="data" title="Analyst access required">
+          Ask a workspace administrator for sales reporting access.
         </EmptyState>
       </div>
     );

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Fragment,
   useEffect,
   useMemo,
   useState,
@@ -12,6 +13,7 @@ import {
 import { Icon, type IconName } from "./icons";
 import { CommandPalette, type Command } from "./command-palette";
 import { useTheme } from "./theme";
+import { canAdmin, canWriteKnowledge } from "../lib/permissions";
 import { useSession } from "../lib/session";
 import { Alert } from "./ui";
 
@@ -60,6 +62,18 @@ const NAV: NavItem[] = [
     href: "/console/settings",
     label: "Settings",
     icon: "settings",
+    group: "Platform",
+  },
+  {
+    href: "/console/actions",
+    label: "Controlled actions",
+    icon: "shield",
+    group: "Operate",
+  },
+  {
+    href: "/console/evaluation",
+    label: "Evaluation",
+    icon: "reports",
     group: "Platform",
   },
 ];
@@ -206,8 +220,19 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
     return match?.label ?? "Console";
   }, [pathname]);
 
+  const visibleNav = useMemo(
+    () =>
+      NAV.filter(
+        (item) =>
+          (item.href !== "/console/actions" ||
+            (space && canWriteKnowledge(space.role))) &&
+          (item.href !== "/console/evaluation" ||
+            (space && canAdmin(space.role))),
+      ),
+    [space],
+  );
   const commands = useMemo<Command[]>(() => {
-    const nav: Command[] = NAV.map((item) => ({
+    const nav: Command[] = visibleNav.map((item) => ({
       id: item.href,
       label: item.label,
       group: "Go to",
@@ -232,7 +257,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
         run: () => disconnect(),
       },
     ];
-  }, [disconnect, router, theme, toggle]);
+  }, [disconnect, router, theme, toggle, visibleNav]);
 
   if (!ready) {
     return (
@@ -295,22 +320,25 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
           {GROUPS.map((group) => (
             <div className="side-group" key={group}>
               <span className="side-group-label">{group}</span>
-              {NAV.filter((item) => item.group === group).map((item) => {
-                const active =
-                  pathname === item.href ||
-                  pathname.startsWith(`${item.href}/`);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className="side-link"
-                    aria-current={active ? "page" : undefined}
-                  >
-                    <Icon name={item.icon} />
-                    {item.label}
-                  </Link>
-                );
-              })}
+              {visibleNav
+                .filter((item) => item.group === group)
+                .map((item) => {
+                  const active =
+                    pathname === item.href ||
+                    (item.href !== "/console" &&
+                      pathname.startsWith(`${item.href}/`));
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className="side-link"
+                      aria-current={active ? "page" : undefined}
+                    >
+                      <Icon name={item.icon} />
+                      {item.label}
+                    </Link>
+                  );
+                })}
             </div>
           ))}
         </nav>
@@ -403,7 +431,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
               </div>
             </div>
           ) : (
-            children
+            <Fragment key={spaceId}>{children}</Fragment>
           )}
         </main>
       </div>

@@ -132,9 +132,7 @@ export function CommandPalette({
             filtered.map((command, index) => (
               <Fragment key={command.id}>
                 {index === 0 || filtered[index - 1].group !== command.group ? (
-                  <p className="palette-group" role="presentation">
-                    {command.group}
-                  </p>
+                  <p className="palette-group">{command.group}</p>
                 ) : null}
                 <button
                   id={`command-${command.id}`}

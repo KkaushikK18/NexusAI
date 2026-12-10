@@ -13,14 +13,20 @@ import {
 } from "../../components/ui";
 import { errorText, request, spacePath } from "../../lib/api";
 import { dateTime } from "../../lib/format";
-import { canWriteKnowledge } from "../../lib/permissions";
+import { canGenerate, canWriteKnowledge } from "../../lib/permissions";
 import { useActiveWorkspace } from "../../lib/session";
+import PagePreview from "../../workspaces/page-preview";
 import type { Document } from "../../lib/types";
 
-const ACCEPT = ".pdf,.md,.markdown,.txt,.csv";
+const ACCEPT = ".pdf,.png,.jpg,.jpeg,.md,.txt,.csv";
 
 export default function KnowledgePage() {
   const active = useActiveWorkspace();
+  const [preview, setPreview] = useState<{
+    doc: string;
+    page: number;
+    pages: number[];
+  } | null>(null);
   const [documents, setDocuments] = useState<Document[] | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -68,7 +74,7 @@ export default function KnowledgePage() {
   }
 
   async function upload(file: File) {
-    if (!active) return;
+    if (!active || busy) return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -123,11 +129,49 @@ export default function KnowledgePage() {
       if (!response.ok && response.status !== 204) {
         throw new Error(`Delete failed (HTTP ${response.status}).`);
       }
+      if (preview?.doc === doc.id) setPreview(null);
       setDocuments(
         (current) => current?.filter((item) => item.id !== doc.id) ?? null,
       );
     } catch (cause) {
       setError(errorText(cause, "Could not delete the document."));
+    }
+  }
+
+  async function openPages(doc: Document) {
+    if (!active) return;
+    setError("");
+    try {
+      const pages = await request<number[]>(
+        spacePath(active.space.id, `/knowledge/documents/${doc.id}/pages`),
+        { token: active.token },
+      );
+      if (!pages.length)
+        throw Error(
+          "No previews are available. Reindex this document to generate them.",
+        );
+      setPreview({ doc: doc.id, page: pages[0], pages });
+    } catch (error) {
+      setError(errorText(error, "Could not load page previews."));
+    }
+  }
+  async function reindex(doc: Document) {
+    if (!active || busy) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await request(
+        spacePath(active.space.id, `/knowledge/documents/${doc.id}/reindex`),
+        { token: active.token, method: "POST" },
+      );
+      if (preview?.doc === doc.id) setPreview(null);
+      setNotice(`${doc.name} queued for reindexing.`);
+      await load();
+    } catch (error) {
+      setError(errorText(error, "Could not reindex the document."));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -142,10 +186,13 @@ export default function KnowledgePage() {
       <PageHeader
         eyebrow="Knowledge and data"
         title="Knowledge"
-        description="PDF, Markdown, TXT and CSV files, up to 2 MiB. Chunks are indexed for hybrid retrieval and cited by answers."
+        description="PDF, PNG, JPEG, Markdown, TXT and CSV files, up to 2 MiB. Chunks are indexed for hybrid retrieval and cited by answers."
         actions={
           <>
-            <Link className="btn btn-secondary" href="/console/workspace">
+            <Link
+              className="btn btn-secondary"
+              href="/console/workspace?tab=ask"
+            >
               <Icon name="workspace" />
               Ask documents
             </Link>
@@ -198,7 +245,8 @@ export default function KnowledgePage() {
           <Icon name="upload" size={18} className="dim" />
           <h3>Drop a file here, or choose one</h3>
           <p>
-            PDF, Markdown, TXT or CSV · up to 2 MiB · duplicates are ignored
+            PDF, PNG, JPEG, Markdown, TXT or CSV · up to 2 MiB · duplicates are
+            ignored
           </p>
         </button>
       ) : (
@@ -254,7 +302,7 @@ export default function KnowledgePage() {
                   <th scope="col">Document</th>
                   <th scope="col">State</th>
                   <th scope="col">Added</th>
-                  {write ? <th scope="col" /> : null}
+                  <th scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -277,23 +325,41 @@ export default function KnowledgePage() {
                     <td>
                       <StatusBadge status={doc.state} />
                     </td>
-                    <td className="mono dim">
-                      {dateTime(
-                        (doc as Document & { uploaded_at?: string })
-                          .uploaded_at,
-                      )}
+                    <td className="mono dim">{dateTime(doc.uploaded_at)}</td>
+                    <td>
+                      <div className="row">
+                        {doc.state === "ready" &&
+                          /\.(pdf|png|jpe?g)$/i.test(doc.name) && (
+                            <button
+                              type="button"
+                              className="btn btn-quiet btn-sm"
+                              onClick={() => void openPages(doc)}
+                            >
+                              View pages
+                            </button>
+                          )}
+                        {write && doc.state !== "queued" && (
+                          <button
+                            type="button"
+                            className="btn btn-quiet btn-sm"
+                            disabled={busy}
+                            onClick={() => void reindex(doc)}
+                          >
+                            Reindex
+                          </button>
+                        )}
+                        {write && (
+                          <button
+                            type="button"
+                            className="btn btn-quiet btn-sm"
+                            disabled={busy}
+                            onClick={() => void remove(doc)}
+                          >
+                            Delete
+                          </button>
+                        )}
+                      </div>
                     </td>
-                    {write ? (
-                      <td style={{ textAlign: "right" }}>
-                        <button
-                          type="button"
-                          className="btn btn-quiet btn-sm"
-                          onClick={() => void remove(doc)}
-                        >
-                          Delete
-                        </button>
-                      </td>
-                    ) : null}
                   </tr>
                 ))}
               </tbody>
@@ -302,6 +368,45 @@ export default function KnowledgePage() {
         )}
       </section>
 
+      {preview && (
+        <section className="panel stack-sm">
+          <div className="row">
+            <button
+              type="button"
+              className="btn btn-quiet"
+              onClick={() => setPreview(null)}
+            >
+              Close preview
+            </button>
+            {preview.pages.length > 1 && (
+              <label>
+                Page{" "}
+                <select
+                  className="select"
+                  value={preview.page}
+                  onChange={(e) =>
+                    setPreview({ ...preview, page: Number(e.target.value) })
+                  }
+                >
+                  {preview.pages.map((page) => (
+                    <option key={page} value={page}>
+                      {page}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+          <PagePreview
+            key={`${preview.doc}-${preview.page}`}
+            base={spacePath(active.space.id, "/knowledge")}
+            token={active.token}
+            doc={preview.doc}
+            page={preview.page}
+            ask={canGenerate(active.space.role)}
+          />
+        </section>
+      )}
       <section className="panel stack-sm">
         <p className="eyebrow">How retrieval works</p>
         <p className="small muted measure">
