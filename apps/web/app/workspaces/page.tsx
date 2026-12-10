@@ -3,6 +3,7 @@ import { useState } from "react";
 import AnalyticsPanel from "./analytics-panel";
 import InvestigationPanel from "./investigation-panel";
 import KnowledgePanel from "./knowledge-panel";
+import MemoryPanel from "./memory-panel";
 import ModelPanel from "./model-panel";
 import ResearchPanel from "./research-panel";
 import ToolsPanel from "./tools-panel";
@@ -132,6 +133,13 @@ export default function Workspaces() {
             {selected &&
               spaces.some((s) => s.id === selected && s.role !== "viewer") && (
                 <div key={selected}>
+                  <MemoryPanel
+                    space={selected}
+                    token={token}
+                    admin={spaces.some(
+                      (s) => s.id === selected && s.role === "administrator",
+                    )}
+                  />
                   <ResearchPanel space={selected} token={token} />
                   <AnalyticsPanel space={selected} token={token} />
                 </div>

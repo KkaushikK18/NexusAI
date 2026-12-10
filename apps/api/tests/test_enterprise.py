@@ -174,6 +174,31 @@ def test_enterprise(database: str, tmp_path: Path) -> None:
         api.get(route + "/research/evidence/" + calculation["id"], headers=owner).json()
         == calculation
     )
+    memory = route + "/memory"
+    source = {"report_id": report_data["id"]}
+    for kind in ("episodic", "semantic"):
+        assert (
+            api.post(memory, headers=other, json={**source, "kind": kind}).status_code
+            == 201
+        )
+    context = api.post(
+        memory + "/recall",
+        headers=other,
+        json={"objective": "gross sales", "budget": 1000},
+    ).json()
+    assert {item["kind"] for item in context["items"]} == {"episodic", "semantic"}
+    assert all(
+        entry["provenance"].startswith("research/")
+        for entry in api.get(memory, headers=other).json()
+    )
+    assert (
+        api.post(
+            memory,
+            headers=other,
+            json={**source, "kind": "semantic", "claim_index": 999},
+        ).status_code
+        == 422
+    )
     assert len(manifest["scenarios"]) == 9
     assert (
         subprocess.run(

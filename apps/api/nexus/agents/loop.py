@@ -1,5 +1,4 @@
 import asyncio
-import json
 from collections.abc import AsyncGenerator
 from contextlib import aclosing
 from decimal import Decimal
@@ -9,11 +8,13 @@ from uuid import UUID
 from pydantic import BaseModel, Field, StringConstraints
 
 from nexus.agents.tools import Identity
+from nexus.context import Item, compact_observations, encode
 from nexus.llm.contracts import PROMPTS, AgentDecision, GatewayError, Generation
 from nexus.llm.gateway import Run
-from nexus.llm.ledger import estimate_input
+from nexus.llm.ledger import estimate_input, transaction
 from nexus.llm.providers import Provider
 from nexus.mcp_tools.client import agent_call
+from nexus.memory import Recall, recall
 from nexus.workspace_service import WorkspaceError
 
 
@@ -21,6 +22,7 @@ class Objective(BaseModel):
     objective: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=3, max_length=700)
     ]
+    use_memory: bool = False
     max_turns: int = Field(default=4, ge=1, le=5, strict=True)
     token_budget: int = Field(default=16000, ge=500, le=24000, strict=True)
     usd_budget: Decimal = Field(
@@ -28,8 +30,9 @@ class Objective(BaseModel):
     )
 
 
-def encode(data: object) -> str:
-    return json.dumps(data, ensure_ascii=False, default=str, separators=(",", ":"))
+def recall_memory(identity: Identity, workspace: UUID, objective: str) -> list[Item]:
+    with transaction(identity) as db:
+        return recall(workspace, Recall(objective=objective), db).items
 
 
 async def investigate(
@@ -49,14 +52,41 @@ async def investigate(
     try:
         async with asyncio.timeout(45):
             for turn in range(1, request.max_turns + 1):
-                objective = encode(
-                    {
-                        "objective": request.objective,
-                        "tools": tools,
-                        "observations": observations,
-                        "final_turn": turn == request.max_turns,
-                    }
-                )
+                sent = observations
+                context: dict[str, object] = {
+                    "objective": request.objective,
+                    "tools": tools,
+                    "observations": sent,
+                    "final_turn": turn == request.max_turns,
+                }
+                if len(encode(context)) > 4000:
+                    sent = compact_observations(observations, request.objective)
+                    context["observations"] = sent
+                objective = encode(context)
+                if request.use_memory:
+                    memories = await asyncio.to_thread(
+                        recall_memory, identity, workspace, request.objective
+                    )
+                    if memories:
+                        enriched = encode({**context, "memory_background": memories})
+                        if len(enriched) <= 4000:
+                            enriched_generation = Generation(
+                                prompt="agent",
+                                objective=enriched,
+                                max_output_tokens=512,
+                            )
+                            input_units = estimate_input(
+                                enriched_generation, PROMPTS["agent", 1]
+                            )
+                            if (
+                                tokens + input_units + 512 <= request.token_budget
+                                and rate_in is not None
+                                and rate_out is not None
+                                and spent
+                                + (input_units * rate_in + 512 * rate_out) / 1000000
+                                <= request.usd_budget
+                            ):
+                                objective = enriched
                 if len(objective) > 4000:
                     reason = "context_limit"
                     break
@@ -86,7 +116,9 @@ async def investigate(
                 decision = AgentDecision.model_validate(result["result"])
                 if decision.action == "finish":
                     sources = {
-                        str(o["id"]): o for o in observations if o["status"] == "ok"
+                        str(o["id"]): o
+                        for o in sent
+                        if o["status"] == "ok" and o["rows"]
                     }
                     if (
                         decision.sources

@@ -45,6 +45,7 @@ export default function InvestigationPanel({
   space: string;
   token: string;
 }) {
+  const [useMemory, setUseMemory] = useState(false);
   const [objective, setObjective] = useState("");
   const [steps, setSteps] = useState<Progress[]>([]);
   const [result, setResult] = useState<Result | null>(null);
@@ -68,7 +69,7 @@ export default function InvestigationPanel({
             Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({ objective }),
+          body: JSON.stringify({ objective, use_memory: useMemory }),
           signal: controller.signal,
         },
       );
@@ -151,6 +152,14 @@ export default function InvestigationPanel({
             onChange={(e) => setObjective(e.target.value)}
             placeholder="Compare March and April sales and check the West warehouse report."
           />
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={useMemory}
+            onChange={(event) => setUseMemory(event.target.checked)}
+          />{" "}
+          Use saved memory as background
         </label>
         {busy ? (
           <button type="button" onClick={() => active.current?.abort()}>

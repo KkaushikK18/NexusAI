@@ -108,6 +108,44 @@ def test_agent_evaluation(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> No
         == "invalid_arguments"
     )
 
+    assert (
+        api.post(
+            root + "/memory",
+            headers=user,
+            json={"kind": "conversation", "note": "sales background marker"},
+        ).status_code
+        == 201
+    )
+    sent_memory: list[bool] = []
+
+    class RecallProbe(MockProvider):
+        async def stream(
+            self, request: Generation, prompt: Prompt
+        ) -> AsyncGenerator[str | Usage]:
+            sent_memory.append("sales background marker" in request.objective)
+            async for chunk in super().stream(request, prompt):
+                yield chunk
+
+    from nexus.main import app as nexus
+
+    nexus.dependency_overrides[configured] = RecallProbe
+    try:
+        assert (
+            frames(api.post(url, headers=user, json={**body, "use_memory": True}).text)[
+                -1
+            ]["status"]
+            == "completed"
+        )
+        assert sent_memory and all(sent_memory)
+        sent_memory.clear()
+        assert (
+            frames(api.post(url, headers=user, json=body).text)[-1]["status"]
+            == "completed"
+        )
+        assert sent_memory and not any(sent_memory)
+    finally:
+        nexus.dependency_overrides.pop(configured)
+
     class Scripted(MockProvider):
         async def stream(
             self, request: Generation, prompt: Prompt
@@ -125,8 +163,6 @@ def test_agent_evaluation(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> No
                 event.update(action="finish", answer="Unsupported claim", sources=[1])
             yield json.dumps(event)
             yield Usage(10, 10, "mock_bytes")
-
-    from nexus.main import app as nexus
 
     nexus.dependency_overrides[configured] = Scripted
     try:
