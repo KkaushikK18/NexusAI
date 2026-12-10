@@ -33,8 +33,19 @@ def https_endpoint(value: str) -> bool:
 def check_deployment() -> None:
     if not production():
         return
-    if (
-        os.getenv("NEXUS_AUTH_MODE") != "oidc"
+    mode = os.getenv("NEXUS_AUTH_MODE")
+    if mode == "password":
+        origin = os.getenv("NEXUS_PUBLIC_ORIGIN", "").rstrip("/")
+        if (
+            not https_endpoint(origin)
+            or urlsplit(origin).path
+            or urlsplit(origin).query
+        ):
+            raise RuntimeError(
+                "Production password sign-in requires an HTTPS public origin."
+            )
+    elif (
+        mode != "oidc"
         or not all(
             https_endpoint(os.getenv(key, ""))
             for key in ("OIDC_ISSUER", "OIDC_JWKS_URL")
@@ -42,7 +53,7 @@ def check_deployment() -> None:
         or not os.getenv("OIDC_AUDIENCE", "").strip()
     ):
         raise RuntimeError(
-            "Production requires explicit OIDC settings and HTTPS issuer and JWKS endpoints."
+            "Production requires explicit OIDC settings and HTTPS issuer and JWKS endpoints, or the HTTPS password profile."
         )
     if any(
         not os.getenv(key)

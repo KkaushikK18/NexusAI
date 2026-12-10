@@ -31,7 +31,7 @@ Open [System status](http://127.0.0.1:3000) or [API documentation](http://127.0.
 
 ## Web interface
 
-The landing page at `/` describes the product and reads the API readiness probe. The console at `/console` is where work happens: choose **Continue as Meridian admin** on the loopback development install. The browser session works across tabs and expires after eight hours. Console sections are Overview, Workspace (investigations and document questions), Tasks (saved plans), Knowledge, Sales data, Reports, Memory, Tools, Settings, Controlled actions and Evaluation. Available controls depend on the active workspace role. Press `Cmd/Ctrl+K` or `/` for the command palette. Theme preference is stored in a cookie and rendered by the server, so there is no flash on load.
+The landing page at `/` describes the product and reads the API readiness probe. The console at `/console` is where work happens: sign in with your workspace email and password. The browser session works across tabs and expires after eight hours. Console sections are Overview, Workspace (investigations and document questions), Tasks (saved plans), Knowledge, Sales data, Reports, Memory, Tools, Settings, Controlled actions and Evaluation. Available controls depend on the active workspace role. Press `Cmd/Ctrl+K` or `/` for the command palette. Theme preference is stored in a cookie and rendered by the server, so there is no flash on load.
 
 ## Demonstrate a dependency outage
 
@@ -101,14 +101,18 @@ The merged console was verified locally with all 36 backend tests, Ruff lint and
 
 ### Browser sign-in
 
-Local bootstrap enables the loopback-only demo sign-in on new installs. For an existing local install, set `NEXUS_LOCAL_WEB_LOGIN=1` in `.env.runtime` and restart the API. The button uses the seeded `meridian-admin` account. Keep this demo setting disabled on shared or hosted environments. The existing bearer flow remains available to API clients.
+Local browser sign-in requires email and password, including for the Meridian administrator. Apply the migrations and bootstrap as above, then provision the four accounts against an existing seeded Meridian workspace.
 
-For organization sign-in, register a confidential OIDC web client using authorization code with PKCE, RS256 ID tokens, and client_secret_basic. Configure `NEXUS_AUTH_MODE=oidc`, `NEXUS_PUBLIC_ORIGIN` as the console's HTTPS origin, and the following server-side settings.
+```powershell
+uv run --directory apps/api python -m nexus.local setup-passwords
+```
 
-- `OIDC_ISSUER`, `OIDC_JWKS_URL`, `OIDC_AUTHORIZATION_URL`, `OIDC_TOKEN_URL`
-- `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`
-- `OIDC_AUDIENCE` for the API's separate bearer-token flow
+The command creates `admin@meridian.example`, `operator@meridian.example`, `analyst@meridian.example` and `viewer@meridian.example` with separate random passwords and the corresponding workspace memberships. It preserves existing account passwords and workspace roles. The command prints the private local file path for the new passwords. Move those passwords to a password manager and remove the initial credentials file when you no longer need it. Provisioning requires database-owner access. There is no public registration or role selector.
 
-Register the exact redirect URI `https://<console-host>/api/v1/session/callback`. Keep API access behind the same-origin web proxy and use a dedicated Redis instance per deployment. The console sets an HTTP-only session cookie and verifies the request origin for cookie-authenticated mutations. Signing out revokes the NexusAI session across tabs. Your organization's identity-provider session may remain active.
+Reset an existing password by running `uv run --directory apps/api python -m nexus.local set-password admin@meridian.example`. The prompt hides what you type. A password reset revokes prior browser sessions for that account. To provision a new email account, add `--workspace <workspace-uuid> --role <viewer|analyst|operator|administrator>`. Membership and role changes remain under existing workspace authorization.
 
-Browser sign-in verification passed locally with 38 backend tests, Ruff, mypy, Biome, TypeScript and the production Next.js build. Chromium verified demo sign-in, an HTTP-only cookie, tab reuse, a cookie-authenticated sales request, reload and sign-out across tabs. The organization flow was tested with a simulated OIDC provider and real ID-token signature validation.
+For hosted password sign-in, set `NEXUS_AUTH_MODE=password`, configure `NEXUS_PUBLIC_ORIGIN` to the HTTPS console origin and run the provisioning command through an authorized database maintenance environment. Browser credentials use salted scrypt hashes, bounded verification concurrency, and Redis attempt limits and sessions. Sessions live for eight hours, work across tabs and revoke on sign-out. [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
+
+For organization sign-in instead, use `NEXUS_AUTH_MODE=oidc` and configure the HTTPS public origin. Register a confidential OIDC web client with PKCE, RS256 ID tokens, and client_secret_basic. Set `OIDC_ISSUER`, `OIDC_JWKS_URL`, `OIDC_AUTHORIZATION_URL`, `OIDC_TOKEN_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, and the separate API `OIDC_AUDIENCE`. Register the exact redirect URI `https://<console-host>/api/v1/session/callback`.
+
+Local verification passed with 38 backend tests, Ruff, mypy, Biome, TypeScript and the production Next.js build. Chromium verified sign-in, role-specific visibility, session sharing and sign-out for all four Meridian accounts. Hosted password sign-in was not exercised.

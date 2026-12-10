@@ -1,12 +1,15 @@
 import base64
 import hashlib
 import json
+import os
 from datetime import UTC, datetime, timedelta
 from unittest.mock import Mock
 from urllib.parse import parse_qs, urlsplit
+from uuid import uuid4
 
 import httpx2
 import jwt
+import psycopg
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from dotenv import dotenv_values
@@ -14,7 +17,7 @@ from fastapi.testclient import TestClient
 from test_enterprise import database  # noqa: F401
 
 from nexus import browser_session
-from nexus.local import ROOT
+from nexus.local import ROOT, store_password
 from nexus.main import app
 
 START = "/api/v1/session"
@@ -29,29 +32,69 @@ def session_cache(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.usefixtures("database", "session_cache")
-def test_demo_browser_session(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("NEXUS_LOCAL_WEB_LOGIN", "1")
-    monkeypatch.delenv("NEXUS_PUBLIC_ORIGIN", raising=False)
-    with TestClient(app, base_url="http://127.0.0.1:3000") as client:
-        origin = {"Origin": "http://127.0.0.1:3000"}
-        assert client.get(START + "/options").json() == {"mode": "demo"}
-        assert client.get("/api/v1/workspaces").status_code == 401
-        assert client.post(START + "/demo", headers=origin).status_code == 204
-        cookie = client.cookies.get(browser_session.SESSION)
-        assert cookie and len(cookie) == 43
-        assert client.get("/api/v1/me").status_code == 200
-        assert client.post(START + "/logout").status_code == 403
-        assert client.get("/api/v1/me").status_code == 200
-        assert client.post(START + "/logout", headers=origin).status_code == 204
-        assert client.get("/api/v1/me").status_code == 401
-        assert (
-            client.get(
-                "/api/v1/me", headers={"Cookie": f"{browser_session.SESSION}={cookie}"}
-            ).status_code
-            == 401
+def test_password_browser_roles() -> None:
+    _, address = str(uuid4()).split("-", 1)
+    origin = {"Origin": "http://127.0.0.1:3000"}
+    shared_password = "Private-fixture-credential"
+    roles = ("administrator", "analyst", "operator", "viewer")
+    identities = {}
+    with psycopg.connect(os.environ["DATABASE_URL"]) as db:
+        for role in roles:
+            email = f"{role}-{address}@example.test"
+            user = db.execute(
+                "SELECT identity.resolve_user('nexus-password',%s)", (email,)
+            ).fetchone()
+            assert user
+            store_password(db, user[0], email, shared_password)
+            identities[role] = (email, user[0])
+        space = uuid4()
+        db.execute(
+            "INSERT INTO identity.workspaces(id,name,creator) VALUES (%s,'Password test',%s)",
+            (space, identities["administrator"][1]),
         )
-        monkeypatch.setenv("NEXUS_LOCAL_WEB_LOGIN", "0")
-        assert client.post(START + "/demo", headers=origin).status_code == 404
+        for role, (_, uid) in identities.items():
+            db.execute(
+                "INSERT INTO identity.workspace_members VALUES(%s,%s,%s)",
+                (space, uid, role),
+            )
+    for role, (email, uid) in identities.items():
+        with TestClient(app, base_url="http://127.0.0.1:3000") as client:
+            assert client.get(START + "/options").json() == {"mode": "password"}
+            assert client.post(START + "/demo", headers=origin).status_code == 404
+            assert client.get("/api/v1/workspaces").status_code == 401
+            response = client.post(
+                START + "/login",
+                headers=origin,
+                json={"email": email, "password": "Incorrect password"},
+            )
+            assert response.status_code == 401
+            assert (
+                client.post(
+                    START + "/login",
+                    headers=origin,
+                    json={"email": email.upper(), "password": shared_password},
+                ).status_code
+                == 204
+            )
+            cookie = client.cookies.get(browser_session.SESSION)
+            assert cookie and len(cookie) == 43
+            assert client.get("/api/v1/workspaces").json()[0]["role"] == role
+            assert client.get(f"/api/v1/workspaces/{space}/actions").status_code == (
+                200 if role in ("operator", "administrator") else 403
+            )
+            assert client.post(START + "/logout").status_code == 403
+            if role == "administrator":
+                with psycopg.connect(os.environ["DATABASE_URL"]) as db:
+                    store_password(db, uid, email, "Changed-private-fixture")
+                assert client.get("/api/v1/me").status_code == 401
+            assert client.post(START + "/logout", headers=origin).status_code == 204
+            assert (
+                client.get(
+                    "/api/v1/me",
+                    headers={"Cookie": f"{browser_session.SESSION}={cookie}"},
+                ).status_code
+                == 401
+            )
 
 
 @pytest.mark.usefixtures("database", "session_cache")

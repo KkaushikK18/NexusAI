@@ -62,7 +62,12 @@ export default function SettingsPage() {
                   {identity ?? "—"}
                 </span>,
               ],
-              ["Sign-in", mode === "demo" ? "Local demo" : "Identity provider"],
+              [
+                "Sign-in",
+                mode === "password"
+                  ? "Email and password"
+                  : "Identity provider",
+              ],
               [
                 "Workspace",
                 space ? (

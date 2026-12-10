@@ -75,6 +75,8 @@ const GROUPS = ["Operate", "Knowledge and data", "Platform"];
 
 function SignIn({ error }: { error: string }) {
   const { connect, connecting, mode } = useSession();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   return (
     <main className="gate">
       <section className="gate-card">
@@ -87,26 +89,66 @@ function SignIn({ error }: { error: string }) {
         <div className="stack-sm">
           <h1>Sign in to NexusAI</h1>
           <p>
-            {mode === "demo"
-              ? "Open the Meridian workspace on this local installation."
+            {mode === "password"
+              ? "Use the email and password assigned to your workspace account."
               : mode === "oidc"
                 ? "Use your organization’s identity provider."
                 : "Browser sign-in is unavailable on this installation."}
           </p>
         </div>
         {error && <Alert tone="bad">{error}</Alert>}
-        {mode !== "unavailable" && (
+        {mode === "password" && (
+          <form
+            className="stack"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void connect({ email, password }).finally(() => setPassword(""));
+            }}
+          >
+            <div className="field">
+              <label htmlFor="login-email">Email</label>
+              <input
+                className="input"
+                type="email"
+                id="login-email"
+                autoComplete="username"
+                required
+                maxLength={254}
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                disabled={connecting}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="login-password">Password</label>
+              <input
+                className="input"
+                type="password"
+                id="login-password"
+                autoComplete="current-password"
+                required
+                maxLength={256}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                disabled={connecting}
+              />
+            </div>
+            <button
+              type="submit"
+              className="btn btn-primary btn-block"
+              disabled={connecting}
+            >
+              {connecting ? "Signing in…" : "Sign in"}
+            </button>
+          </form>
+        )}
+        {mode === "oidc" && (
           <button
             type="button"
             className="btn btn-primary btn-block"
             onClick={() => void connect()}
-            disabled={connecting}
           >
-            {connecting
-              ? "Signing in…"
-              : mode === "demo"
-                ? "Continue as Meridian admin"
-                : "Sign in with your organization"}
+            Sign in with your organization
           </button>
         )}
         <Link className="link" href="/">

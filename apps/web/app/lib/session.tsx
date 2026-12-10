@@ -13,7 +13,7 @@ import {
 import { ApiError, errorText, request, SESSION_EXPIRED } from "./api";
 import type { Space } from "./types";
 
-type Mode = "demo" | "oidc" | "unavailable";
+type Mode = "password" | "oidc" | "unavailable";
 type SessionValue = {
   ready: boolean;
   authenticated: boolean;
@@ -23,7 +23,7 @@ type SessionValue = {
   space: Space | null;
   connecting: boolean;
   error: string;
-  connect: () => Promise<void>;
+  connect: (credentials?: { email: string; password: string }) => Promise<void>;
   disconnect: () => Promise<void>;
   selectSpace: (id: string) => void;
   reloadSpaces: () => Promise<void>;
@@ -110,7 +110,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (active.current) clear("Your session expired. Sign in again.");
     };
     const sync = (event: StorageEvent) => {
-      if (event.key === SIGNOUT_KEY) void reloadSpaces();
+      if (event.key === SIGNOUT_KEY) {
+        clear();
+        void reloadSpaces();
+      }
     };
     const focus = () => void reloadSpaces();
     window.addEventListener(SESSION_EXPIRED, expire);
@@ -132,23 +135,32 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     } catch {}
   }, [spaceId]);
 
-  const connect = useCallback(async () => {
-    if (mode === "oidc") {
-      window.location.assign("/api/v1/session/login");
-      return;
-    }
-    if (mode !== "demo") return;
-    setConnecting(true);
-    setError("");
-    try {
-      await request("/api/v1/session/demo", { method: "POST" });
-      await reloadSpaces();
-    } catch (cause) {
-      setError(errorText(cause, "Could not sign in."));
-    } finally {
-      setConnecting(false);
-    }
-  }, [mode, reloadSpaces]);
+  const connect = useCallback(
+    async (credentials?: { email: string; password: string }) => {
+      if (mode === "oidc") {
+        window.location.assign("/api/v1/session/login");
+        return;
+      }
+      if (mode !== "password" || !credentials) return;
+      setConnecting(true);
+      setError("");
+      try {
+        await request("/api/v1/session/login", {
+          method: "POST",
+          body: credentials,
+        });
+        try {
+          localStorage.setItem(SIGNOUT_KEY, crypto.randomUUID());
+        } catch {}
+        await reloadSpaces();
+      } catch (cause) {
+        setError(errorText(cause, "Could not sign in."));
+      } finally {
+        setConnecting(false);
+      }
+    },
+    [mode, reloadSpaces],
+  );
 
   const disconnect = useCallback(async () => {
     try {

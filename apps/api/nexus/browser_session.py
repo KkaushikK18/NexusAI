@@ -13,6 +13,7 @@ import httpx2
 import jwt
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from redis import Redis
 from redis.exceptions import RedisError
 
@@ -94,13 +95,17 @@ def provider() -> dict[str, str]:
     return values
 
 
-def mode() -> Literal["demo", "oidc", "unavailable"]:
+def mode() -> Literal["password", "oidc", "unavailable"]:
+    config = os.getenv("NEXUS_AUTH_MODE")
     if (
-        not production()
-        and os.getenv("NEXUS_AUTH_MODE") == "local"
-        and os.getenv("NEXUS_LOCAL_WEB_LOGIN") == "1"
+        not production() and config == "local" and public_origin() in ("", *LOOPBACK)
+    ) or (
+        config == "password"
+        and https_endpoint(public_origin())
+        and not urlsplit(public_origin()).path
+        and not urlsplit(public_origin()).query
     ):
-        return "demo" if public_origin() in ("", *LOOPBACK) else "unavailable"
+        return "password"
     if os.getenv("NEXUS_AUTH_MODE") == "oidc":
         try:
             provider()
@@ -116,13 +121,20 @@ def options() -> dict[str, str]:
 
 
 def remember(
-    response: Response, identity: tuple[str, str], login: str, request: Request
+    response: Response,
+    identity: tuple[str, str],
+    login: str,
+    request: Request,
+    *,
+    version: str = "",
 ) -> None:
     secret = secrets.token_urlsafe(32)
     try:
         if old := request.cookies.get(cookie_name(SESSION)):
             cache().delete(key("session", old))
-        cache().set(key("session", secret), json.dumps([login, *identity]), ex=LIFETIME)
+        cache().set(
+            key("session", secret), json.dumps([login, *identity, version]), ex=LIFETIME
+        )
     except RedisError:
         raise HTTPException(503, "Browser sessions temporarily unavailable.") from None
     response.set_cookie(
@@ -147,21 +159,68 @@ def browser_identity(request: Request) -> tuple[str, str] | None:
         raise HTTPException(503, "Browser sessions temporarily unavailable.") from None
     if not isinstance(stored, str):
         return None
-    login, issuer, subject = json.loads(stored)
-    if login == "demo" and mode() == "demo" and issuer == "nexus-local":
-        return issuer, subject
+    session = json.loads(stored)
+    login, issuer, subject = session[:3]
+    if login == "password" and mode() == "password" and len(session) == 4:
+        from nexus.passwords import version_for
+
+        if version_for(issuer, subject) == session[3]:
+            return issuer, subject
     if login == "oidc" and mode() == "oidc" and issuer == os.getenv("OIDC_ISSUER"):
         return issuer, subject
     return None
 
 
-@router.post("/demo", status_code=204)
-def demo(request: Request) -> Response:
-    if mode() != "demo":
-        raise HTTPException(404, "Local demo sign-in is disabled.")
+class PasswordLogin(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    email: str = Field(min_length=3, max_length=254)
+    password: SecretStr = Field(min_length=1, max_length=256)
+
+
+def count_attempt(bucket: str, limit: int) -> None:
+    # Fixed-duration counters avoid lockouts with a sliding expiration.
+    with cache().pipeline(transaction=True) as pipeline:
+        pipeline.incr(bucket)
+        pipeline.expire(bucket, 60, nx=True)
+        attempts, _ = pipeline.execute()
+    if attempts > limit:
+        raise HTTPException(
+            429,
+            "Too many sign-in attempts. Try again shortly.",
+            headers={"Retry-After": "60"},
+        )
+
+
+@router.post("/login", status_code=204)
+def password_login(body: PasswordLogin, request: Request) -> Response:
+    from nexus.passwords import HASH_SLOTS, email_key, verify_password
+
+    if mode() != "password":
+        raise HTTPException(404, "Password sign-in is unavailable.")
     check_origin(request)
+    try:
+        email = email_key(body.email)
+    except ValueError:
+        raise HTTPException(401, "Email or password is incorrect.") from None
+    bucket = key("login-attempt", email)
+    try:
+        count_attempt(key("login-attempt", "all"), 90)
+        count_attempt(bucket, 8)
+    except RedisError:
+        raise HTTPException(503, "Browser sessions temporarily unavailable.") from None
+    if not HASH_SLOTS.acquire(blocking=False):
+        raise HTTPException(
+            503, "Sign-in is busy. Try again shortly.", headers={"Retry-After": "1"}
+        )
+    try:
+        identity = verify_password(email, body.password.get_secret_value())
+    finally:
+        HASH_SLOTS.release()
+    if not identity:
+        raise HTTPException(401, "Email or password is incorrect.")
+    issuer, subject, version = identity
     response = Response(status_code=204)
-    remember(response, ("nexus-local", "meridian-admin"), "demo", request)
+    remember(response, (issuer, subject), "password", request, version=version)
     return response
 
 
