@@ -6,6 +6,8 @@ import jwt
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from nexus.security import https_endpoint, production
+
 bearer = HTTPBearer(auto_error=False)
 
 
@@ -23,7 +25,9 @@ def principal(
         )
     try:
         token = credentials.credentials
-        if os.getenv("NEXUS_AUTH_MODE") == "local":
+        if len(token) > 8192:
+            raise ValueError("Invalid token size")
+        if os.getenv("NEXUS_AUTH_MODE") == "local" and not production():
             issuer = "nexus-local"
             audience = "nexus-api"
             secret = os.environ["NEXUS_LOCAL_SECRET"]
@@ -35,7 +39,7 @@ def principal(
             issuer = os.environ["OIDC_ISSUER"]
             audience = os.environ["OIDC_AUDIENCE"]
             url = os.environ["OIDC_JWKS_URL"]
-            if not url.startswith("https://") or not issuer.startswith("https://"):
+            if not https_endpoint(url) or not https_endpoint(issuer):
                 raise ValueError("Invalid configuration")
             key = keys(url).get_signing_key_from_jwt(token)
             algorithm = "RS256"
@@ -47,7 +51,11 @@ def principal(
             audience=audience,
             options={"require": ["exp", "iat", "sub", "iss", "aud"]},
         )
-        if not isinstance(claims["sub"], str) or not claims["sub"].strip():
+        if (
+            not isinstance(claims["sub"], str)
+            or not claims["sub"].strip()
+            or len(claims["sub"]) > 255
+        ):
             raise ValueError("Missing subject")
         return issuer, claims["sub"]
     except (jwt.PyJWTError, ValueError, KeyError) as exc:

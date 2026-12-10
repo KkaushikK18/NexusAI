@@ -66,6 +66,7 @@ class Run:
             usage = None
             state = "interrupted"
             pieces = []
+            output_bytes = 0
             exposed = False
             try:
                 async with asyncio.timeout(30):
@@ -76,6 +77,12 @@ class Run:
                             if isinstance(chunk, Usage):
                                 usage = chunk
                             else:
+                                output_bytes += len(chunk.encode())
+                                if (
+                                    output_bytes
+                                    > self.request.max_output_tokens * 12 + 1024
+                                ):
+                                    raise GatewayError(502, "output_limit")
                                 pieces.append(chunk)
                                 if not self.prompt.schema:
                                     exposed = True

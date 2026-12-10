@@ -1,6 +1,6 @@
 # NexusAI implementation roadmap
 
-Phases 0–12 are implemented locally. Phase 13 covers security consolidation.
+Phases 0–13 are implemented locally. Phase 14 covers the evaluation laboratory.
 
 ## PHASE 0 — Engineering foundation
 

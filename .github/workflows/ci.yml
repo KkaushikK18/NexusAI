@@ -26,7 +26,8 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy nexus tests
-      - run: uv run pytest -q
+      - name: Run backend and security release tests
+        run: uv run pytest -q
   web:
     runs-on: ubuntu-latest
     defaults:

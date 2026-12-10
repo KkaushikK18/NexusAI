@@ -1,11 +1,13 @@
 import json
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from time import monotonic
 from typing import Annotated
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from nexus.actions import router as actions_router
@@ -19,10 +21,24 @@ from nexus.memory import router as memory_router
 from nexus.orchestration.routes import router as workflow_router
 from nexus.probes import dependencies
 from nexus.research import router as research_router
+from nexus.security import RequestLimits, check_deployment, production
 from nexus.workspace_service import WorkspaceError
 from nexus.workspaces import router
 
-app = FastAPI(title="NexusAI", version="0.1.0")
+
+@asynccontextmanager
+async def lifecycle(_: FastAPI) -> AsyncIterator[None]:
+    check_deployment()
+    yield
+
+
+app = FastAPI(
+    title="NexusAI",
+    version="0.1.0",
+    lifespan=lifecycle,
+    openapi_url=None if production() else "/openapi.json",
+)
+app.add_middleware(RequestLimits)
 app.include_router(router)
 app.include_router(actions_router)
 app.include_router(analytics_router)
@@ -33,6 +49,13 @@ app.include_router(mcp_router)
 app.include_router(workflow_router)
 app.include_router(research_router)
 app.include_router(memory_router)
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    return JSONResponse({"detail": "Request validation failed."}, status_code=422)
 
 
 @app.exception_handler(GatewayError)
@@ -59,8 +82,16 @@ async def request_log(
     start = monotonic()
     status = 500
     try:
-        response = await call_next(request)
+        try:
+            response = await call_next(request)
+        except Exception:  # noqa: BLE001 - sanitize unexpected HTTP failures at the boundary
+            # Never render exception messages, statement parameters, or upstream bodies.
+            response = JSONResponse(
+                {"detail": "Internal service error."}, status_code=500
+            )
         status = response.status_code
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["X-Request-ID"] = request_id
         if request.url.path.startswith("/api/v1/"):
             response.headers["Cache-Control"] = "private, no-store"

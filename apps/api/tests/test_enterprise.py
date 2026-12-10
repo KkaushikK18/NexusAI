@@ -71,6 +71,9 @@ def database(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
             reader = dotenv_values(ROOT / ".env.runtime").get("NEXUS_ANALYTICS_URL")
             assert reader
             monkeypatch.setenv("NEXUS_ANALYTICS_URL", url(reader))
+            worker = dotenv_values(ROOT / ".env.runtime").get("NEXUS_WORKER_URL")
+            assert worker
+            monkeypatch.setenv("NEXUS_WORKER_URL", url(worker))
             monkeypatch.setenv("NEXUS_AUTH_MODE", "local")
             monkeypatch.setenv("NEXUS_LOCAL_SECRET", SECRET)
             subprocess.run(

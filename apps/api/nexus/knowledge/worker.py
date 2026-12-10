@@ -4,7 +4,7 @@ import time
 from pathlib import Path
 
 import psycopg
-from dotenv import load_dotenv
+from dotenv import dotenv_values
 from PIL import Image
 from psycopg.types.json import Jsonb
 
@@ -70,8 +70,8 @@ def process(connection: psycopg.Connection[tuple[object, ...]]) -> bool:
             Image.DecompressionBombError,
         ):
             connection.execute(
-                "UPDATE knowledge.documents SET state='failed',error='Could not extract supported evidence' WHERE id=%s",
-                (doc,),
+                "SELECT knowledge.finish_ingest(%s,%s,false,NULL)",
+                (space, doc),
             )
             return True
         with connection.cursor() as cursor:
@@ -100,18 +100,24 @@ def process(connection: psycopg.Connection[tuple[object, ...]]) -> bool:
                 previews,
             )
         connection.execute(
-            "UPDATE knowledge.documents SET state='ready',parser_version=2,embedding_model=%s WHERE id=%s",
-            (EMBEDDING_MODEL, doc),
+            "SELECT knowledge.finish_ingest(%s,%s,true,%s)",
+            (space, doc, EMBEDDING_MODEL),
         )
     return True
 
 
 def main() -> None:
-    load_dotenv(Path(__file__).resolve().parents[4] / ".env")
+    settings = dotenv_values(Path(__file__).resolve().parents[4] / ".env.runtime")
+    url = os.getenv("NEXUS_WORKER_URL") or settings.get("NEXUS_WORKER_URL")
+    if not url:
+        raise SystemExit("Set NEXUS_WORKER_URL or run the local credential bootstrap.")
     while True:
         try:
             with psycopg.connect(
-                os.environ["DATABASE_URL"], autocommit=True
+                url,
+                autocommit=True,
+                connect_timeout=3,
+                options="-c statement_timeout=5000 -c lock_timeout=3000",
             ) as connection:
                 while True:
                     if not process(connection):

@@ -129,7 +129,12 @@ def available(
 
 
 def execute(
-    identity: Identity, workspace: UUID, name: str, arguments: str
+    identity: Identity,
+    workspace: UUID,
+    name: str,
+    arguments: str,
+    *,
+    agent: bool = False,
 ) -> tuple[Status, list[dict[str, object]]]:
     tool = REGISTRY.get(name)
     if tool is None:
@@ -141,6 +146,8 @@ def execute(
     try:
         with transaction(identity) as db:
             db.execute(text("SET LOCAL statement_timeout = '2500ms'"))
+            if agent:
+                require(db, workspace, "llm:generate")
             require(db, workspace, tool.permission)
             rows = tool.read(db, workspace, parsed)
             return ("ok" if rows else "no_evidence"), rows

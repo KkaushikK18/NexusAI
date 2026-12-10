@@ -29,7 +29,18 @@ class MemberRole(BaseModel):
 @lru_cache(maxsize=1)
 def engine() -> Engine:
     url = make_url(os.environ["NEXUS_RUNTIME_URL"]).set(drivername="postgresql+psycopg")
-    return create_engine(url, pool_size=3, max_overflow=1, pool_pre_ping=True)
+    return create_engine(
+        url,
+        pool_size=3,
+        max_overflow=1,
+        pool_pre_ping=True,
+        pool_timeout=5,
+        hide_parameters=True,
+        connect_args={
+            "connect_timeout": 3,
+            "options": "-c statement_timeout=5000 -c lock_timeout=3000",
+        },
+    )
 
 
 def session(

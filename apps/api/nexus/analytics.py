@@ -112,8 +112,11 @@ def validate(sql: str) -> None:
 
 
 def execute_report(
-    actor: str, space: UUID, metric: str, view: str, sql: str, *, retry: bool = True
+    actor: str, space: UUID, metric: str, dimension: str, *, retry: bool = True
 ) -> tuple[list[tuple[str, int]], int]:
+    _, _, view = retrieve(f"{metric} by {dimension}")
+    sql = candidate(metric, dimension, view)
+    validate(sql)
     try:
         with psycopg.connect(
             os.environ["NEXUS_ANALYTICS_URL"], connect_timeout=3
@@ -137,7 +140,7 @@ def execute_report(
             total = int(aggregate[0] or 0)
     except (psycopg.OperationalError, psycopg.errors.SerializationFailure):
         if retry:
-            return execute_report(actor, space, metric, view, sql, retry=False)
+            return execute_report(actor, space, metric, dimension, retry=False)
         raise HTTPException(503, "Analytics reader unavailable.") from None
     except (psycopg.Error, KeyError):
         raise HTTPException(503, "Analytics reader unavailable.") from None
@@ -149,9 +152,8 @@ def analyze(space: UUID, body: Question, db: DB) -> dict[str, object]:
     require(db, space, "tools:execute_read")
     metric, dimension, view = retrieve(body.question)
     sql = candidate(metric, dimension, view)
-    validate(sql)
     actor = account(db)["user_id"]
-    records, total = execute_report(actor, space, metric, view, sql)
+    records, total = execute_report(actor, space, metric, dimension)
     rows = [{"label": str(label), "value": int(value)} for label, value in records]
     values = [int(value) for _, value in records]
     if sum(values) != total:

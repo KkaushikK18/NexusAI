@@ -46,6 +46,35 @@ def list_docs(space: UUID, db: DB) -> list[dict[str, object]]:
     ]
 
 
+def require_queue_capacity(db: DB, space: UUID, digest: str | None = None) -> None:
+    db.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:queue, 0))"),
+        {"queue": f"knowledge:{space}"},
+    )
+    active = db.scalar(
+        text("""
+        SELECT count(*) FROM knowledge.documents
+        WHERE workspace_id=:w AND state='queued'
+          AND (CAST(:digest AS text) IS NULL OR digest<>:digest)
+    """),
+        {"w": space, "digest": digest},
+    )
+    if active >= 20:
+        # Retrying the same upload keeps its original accepted job.
+        if digest and db.scalar(
+            text(
+                "SELECT 1 FROM knowledge.documents WHERE workspace_id=:w AND digest=:digest"
+            ),
+            {"w": space, "digest": digest},
+        ):
+            return
+        raise HTTPException(
+            429,
+            "Document queue is full. Try again after indexing finishes.",
+            headers={"Retry-After": "5"},
+        )
+
+
 @router.post("/documents", status_code=202)
 def upload(space: UUID, file: UploadFile, db: DB) -> dict[str, object]:
     require(db, space, "knowledge:write")
@@ -65,6 +94,7 @@ def upload(space: UUID, file: UploadFile, db: DB) -> dict[str, object]:
     ):
         raise HTTPException(415, "Invalid PDF signature")
     digest = hashlib.sha256(original).hexdigest()
+    require_queue_capacity(db, space, digest)
     row = (
         db.execute(
             text(f"""
@@ -311,6 +341,15 @@ async def interpret(
 @router.post("/documents/{doc}/reindex", status_code=202)
 def reindex(space: UUID, doc: UUID, db: DB) -> dict[str, str]:
     require(db, space, "knowledge:write")
+    status = db.scalar(
+        text("SELECT state FROM knowledge.documents WHERE workspace_id=:w AND id=:doc"),
+        {"w": space, "doc": doc},
+    )
+    if status == "queued":
+        return {"state": "queued"}
+    if status is None:
+        raise HTTPException(404, "Document not found.")
+    require_queue_capacity(db, space)
     if (
         db.scalar(
             text("""

@@ -17,7 +17,7 @@ from reportlab.lib.utils import simpleSplit  # type: ignore[import-untyped]
 from reportlab.pdfgen.canvas import Canvas  # type: ignore[import-untyped]
 from sqlalchemy import Connection, text
 
-from nexus.analytics import candidate, execute_report, validate
+from nexus.analytics import candidate, execute_report
 from nexus.knowledge.retrieval import expand, search, terms
 from nexus.workspace_service import account, require
 from nexus.workspaces import DB
@@ -104,8 +104,7 @@ def evidence(
 
 def monthly(actor: str, space: UUID) -> tuple[list[tuple[str, int]], str]:
     sql = candidate("gross sales", "month", "receipts")
-    validate(sql)
-    rows, total = execute_report(actor, space, "gross sales", "receipts", sql)
+    rows, total = execute_report(actor, space, "gross sales", "month")
     if sum(value for _, value in rows) != total:
         raise HTTPException(409, "Sales totals did not reconcile.")
     return rows, sql

@@ -63,15 +63,10 @@ def server_for(
         rows: list[dict[str, object]] = []
         try:
             if accepted and spec:
-                if agent:
-                    try:
-                        await anyio.to_thread.run_sync(available, identity, workspace)
-                    except WorkspaceError:
-                        return Outcome(
-                            call_id=call_id, status=status, rows=[]
-                        ).model_dump(mode="json")
                 status, raw = await anyio.to_thread.run_sync(
-                    execute, identity, workspace, name, json.dumps(arguments)
+                    lambda: execute(
+                        identity, workspace, name, json.dumps(arguments), agent=agent
+                    )
                 )
                 try:
                     rows = [
