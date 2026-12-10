@@ -12,16 +12,16 @@ import { useSession } from "../../lib/session";
 type Checks = { postgres: boolean; redis: boolean };
 
 export default function SettingsPage() {
-  const { token, space, spaces, disconnect, error } = useSession();
+  const { authenticated, mode, space, spaces, disconnect, error } =
+    useSession();
   const { theme, set, followSystem } = useTheme();
   const [identity, setIdentity] = useState<string | null>(null);
   const [checks, setChecks] = useState<Checks | "error" | null>(null);
 
   useEffect(() => {
-    if (!token) return;
+    if (!authenticated) return;
     const controller = new AbortController();
     request<{ user_id: string }>("/api/v1/me", {
-      token,
       signal: controller.signal,
     })
       .then((value) => setIdentity(value.user_id))
@@ -36,7 +36,7 @@ export default function SettingsPage() {
         if (!controller.signal.aborted) setChecks("error");
       });
     return () => controller.abort();
-  }, [token]);
+  }, [authenticated]);
 
   return (
     <div className="page">
@@ -52,7 +52,7 @@ export default function SettingsPage() {
         <section className="card card-pad stack">
           <SectionHead
             title="Session"
-            hint="Access is token-based; there is no password login."
+            hint="This session is shared across tabs in this browser."
           />
           <KeyValue
             rows={[
@@ -62,12 +62,7 @@ export default function SettingsPage() {
                   {identity ?? "—"}
                 </span>,
               ],
-              [
-                "Token",
-                <span className="mono" key="token">
-                  {token ? `${token.slice(0, 4)}••••${token.slice(-4)}` : "—"}
-                </span>,
-              ],
+              ["Sign-in", mode === "demo" ? "Local demo" : "Identity provider"],
               [
                 "Workspace",
                 space ? (
@@ -91,7 +86,7 @@ export default function SettingsPage() {
               onClick={disconnect}
             >
               <Icon name="logout" />
-              Sign out of this tab
+              Sign out
             </button>
           </div>
         </section>
@@ -184,8 +179,8 @@ export default function SettingsPage() {
         )}
       </section>
 
-      {token && space && canGenerate(space.role) && (
-        <ModelPanel space={space.id} token={token} />
+      {authenticated && space && canGenerate(space.role) && (
+        <ModelPanel space={space.id} />
       )}
       <section className="panel stack-sm">
         <p className="eyebrow">Keyboard</p>

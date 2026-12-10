@@ -1,4 +1,5 @@
 "use client";
+import { sessionFetch } from "../lib/api";
 import { useState } from "react";
 
 type Run = {
@@ -41,13 +42,7 @@ const display = (value: number | null) =>
     ? "—"
     : value.toLocaleString(undefined, { maximumFractionDigits: 4 });
 
-export default function EvaluationPanel({
-  space,
-  token,
-}: {
-  space: string;
-  token: string;
-}) {
+export default function EvaluationPanel({ space }: { space: string }) {
   const [report, setReport] = useState<Report | null>(null);
   const [suite, setSuite] = useState("retrieval");
   const [split, setSplit] = useState("held-out");
@@ -62,10 +57,12 @@ export default function EvaluationPanel({
     setBusy(true);
     setError("");
     try {
-      const response = await fetch(`/api/v1/workspaces/${space}/evaluation`, {
-        headers: { Authorization: `Bearer ${token}` },
-        cache: "no-store",
-      });
+      const response = await sessionFetch(
+        `/api/v1/workspaces/${space}/evaluation`,
+        {
+          cache: "no-store",
+        },
+      );
       if (!response.ok) throw Error("Could not load evaluation results.");
       setReport(await response.json());
     } catch (e) {

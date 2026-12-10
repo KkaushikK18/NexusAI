@@ -3,9 +3,10 @@ from functools import lru_cache
 from typing import Annotated
 
 import jwt
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from nexus.browser_session import browser_identity
 from nexus.security import https_endpoint, production
 
 bearer = HTTPBearer(auto_error=False)
@@ -16,8 +17,8 @@ def keys(url: str) -> jwt.PyJWKClient:
     return jwt.PyJWKClient(url, timeout=3)
 
 
-def principal(
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+def bearer_identity(
+    credentials: HTTPAuthorizationCredentials | None,
 ) -> tuple[str, str]:
     if credentials is None:
         raise HTTPException(
@@ -62,3 +63,14 @@ def principal(
         raise HTTPException(
             401, "Invalid bearer token", headers={"WWW-Authenticate": "Bearer"}
         ) from exc
+
+
+def principal(
+    request: Request,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+) -> tuple[str, str]:
+    if credentials is None:
+        identity = browser_identity(request)
+        if identity:
+            return identity
+    return bearer_identity(credentials)

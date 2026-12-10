@@ -108,7 +108,7 @@ function InvestigationView() {
   useEffect(() => () => abortRef.current?.abort(), []);
 
   if (!active) return null;
-  const { token, space } = active;
+  const { space } = active;
   const allowed = canGenerate(space.role);
 
   async function run(event: FormEvent<HTMLFormElement>) {
@@ -123,7 +123,6 @@ function InvestigationView() {
     try {
       let completed = false;
       await streamJson<Frame>(spacePath(space.id, "/agents/investigate"), {
-        token,
         body: { objective: objective.trim(), use_memory: useMemory },
         signal: controller.signal,
         onEvent: (frame) => {
@@ -342,7 +341,6 @@ function AskView() {
     if (!active) return;
     const controller = new AbortController();
     request<Document[]>(spacePath(active.space.id, "/knowledge/documents"), {
-      token: active.token,
       signal: controller.signal,
     })
       .then(setDocuments)
@@ -351,7 +349,7 @@ function AskView() {
   }, [active]);
 
   if (!active) return null;
-  const { token, space } = active;
+  const { space } = active;
   const ready = (documents ?? []).filter((item) => item.state === "ready");
 
   async function ask(event: FormEvent<HTMLFormElement>) {
@@ -374,7 +372,6 @@ function AskView() {
         await request<KnowledgeAnswer>(
           spacePath(space.id, local ? "/knowledge/search" : "/knowledge/ask"),
           {
-            token,
             method: "POST",
             body: payload,
           },
@@ -529,7 +526,6 @@ function AskView() {
           <PagePreview
             key={`${preview.doc}-${preview.page}`}
             base={spacePath(space.id, "/knowledge")}
-            token={token}
             doc={preview.doc}
             page={preview.page}
             ask={canGenerate(space.role)}
@@ -555,16 +551,14 @@ function WorkspaceAside() {
   useEffect(() => {
     if (!active) return;
     const controller = new AbortController();
-    const { token, space } = active;
+    const { space } = active;
     request<Document[]>(spacePath(space.id, "/knowledge/documents"), {
-      token,
       signal: controller.signal,
     })
       .then(setDocuments)
       .catch(() => setDocuments([]));
     if (canGenerate(space.role)) {
       request<Workflow[]>(spacePath(space.id, "/workflows"), {
-        token,
         signal: controller.signal,
       })
         .then((list) => setRuns(list.slice(0, 3)))

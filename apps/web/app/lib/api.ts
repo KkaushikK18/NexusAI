@@ -9,7 +9,6 @@ export class ApiError extends Error {
 }
 
 type RequestOptions = {
-  token: string;
   method?: "GET" | "POST" | "PUT" | "DELETE";
   body?: unknown;
   signal?: AbortSignal;
@@ -19,14 +18,24 @@ export function spacePath(space: string, suffix = ""): string {
   return `/api/v1/workspaces/${space}${suffix}`;
 }
 
+export const SESSION_EXPIRED = "nexus:session-expired";
+
+export async function sessionFetch(
+  path: string,
+  options?: RequestInit,
+): Promise<Response> {
+  const response = await fetch(path, { cache: "no-store", ...options });
+  if (response.status === 401) window.dispatchEvent(new Event(SESSION_EXPIRED));
+  return response;
+}
+
 export async function request<T>(
   path: string,
-  { token, method = "GET", body, signal }: RequestOptions,
+  { method = "GET", body, signal }: RequestOptions = {},
 ): Promise<T> {
-  const response = await fetch(path, {
+  const response = await sessionFetch(path, {
     method,
     headers: {
-      Authorization: `Bearer ${token}`,
       ...(body === undefined ? {} : { "Content-Type": "application/json" }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -61,11 +70,10 @@ export async function streamJson<T>(
   path: string,
   options: RequestOptions & { onEvent: (event: T) => void },
 ): Promise<void> {
-  const { token, body, signal, onEvent } = options;
-  const response = await fetch(path, {
+  const { body, signal, onEvent } = options;
+  const response = await sessionFetch(path, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify(body ?? {}),

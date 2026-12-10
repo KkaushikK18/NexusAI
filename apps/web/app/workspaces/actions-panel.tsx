@@ -1,4 +1,5 @@
 "use client";
+import { sessionFetch } from "../lib/api";
 import { useCallback, useEffect, useState } from "react";
 
 type Action = {
@@ -20,13 +21,7 @@ type Event = { seq: number; status: string; happened_at: string };
 const finalStates = new Set(["succeeded", "rejected", "expired", "failed"]);
 const label = (status: string) => status.replaceAll("_", " ");
 
-export default function ActionsPanel({
-  space,
-  token,
-}: {
-  space: string;
-  token: string;
-}) {
+export default function ActionsPanel({ space }: { space: string }) {
   const [actions, setActions] = useState<Action[]>([]);
   const [selected, setSelected] = useState<Action | null>(null);
   const [updates, setUpdates] = useState<Event[]>([]);
@@ -37,11 +32,10 @@ export default function ActionsPanel({
   const path = `/api/v1/workspaces/${space}/actions`;
   const request = useCallback(
     async (suffix = "", init?: RequestInit) => {
-      const response = await fetch(path + suffix, {
+      const response = await sessionFetch(path + suffix, {
         ...init,
         cache: "no-store",
         headers: {
-          Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
         },
       });
@@ -55,7 +49,7 @@ export default function ActionsPanel({
       }
       return response.json();
     },
-    [path, token],
+    [path],
   );
 
   const reload = useCallback(async () => {
@@ -76,11 +70,13 @@ export default function ActionsPanel({
     async function subscribe(key: string) {
       let cursor = 0;
       while (!control.signal.aborted) {
-        const response = await fetch(`${path}/${key}/events?after=${cursor}`, {
-          headers: { Authorization: `Bearer ${token}` },
-          cache: "no-store",
-          signal: control.signal,
-        });
+        const response = await sessionFetch(
+          `${path}/${key}/events?after=${cursor}`,
+          {
+            cache: "no-store",
+            signal: control.signal,
+          },
+        );
         if (!response.ok || !response.body)
           throw Error("Could not load live action events.");
         const reader = response.body
@@ -129,7 +125,7 @@ export default function ActionsPanel({
       if (!control.signal.aborted) setStreamError(e.message);
     });
     return () => control.abort();
-  }, [id, path, reload, request, token]);
+  }, [id, path, reload, request]);
 
   async function perform(task: () => Promise<void>) {
     setBusy(true);

@@ -50,11 +50,10 @@ function useOverview() {
   useEffect(() => {
     if (!active) return;
     const controller = new AbortController();
-    const { token, space } = active;
+    const { space } = active;
 
     const load = <T,>(path: string, apply: (value: Loadable<T>) => void) => {
       request<T>(spacePath(space.id, path), {
-        token,
         signal: controller.signal,
       })
         .then((data) => apply({ data, error: false }))

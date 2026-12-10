@@ -15,13 +15,7 @@ type Frame =
       usage: { inputs: number; outputs: number };
     };
 
-export default function ModelPanel({
-  space,
-  token,
-}: {
-  space: string;
-  token: string;
-}) {
+export default function ModelPanel({ space }: { space: string }) {
   const [prompt, setPrompt] = useState("classify");
   const [objective, setObjective] = useState("");
   const [result, setResult] = useState("");
@@ -42,7 +36,6 @@ export default function ModelPanel({
     try {
       let completed = false;
       await streamJson<Frame>(spacePath(space, "/llm/stream"), {
-        token,
         signal: controller.signal,
         body: { prompt, objective: objective.trim(), max_output_tokens: 512 },
         onEvent(frame) {

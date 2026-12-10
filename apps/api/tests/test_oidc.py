@@ -36,7 +36,7 @@ def test_oidc_validation(monkeypatch: pytest.MonkeyPatch) -> None:
     def credentials(token: str) -> HTTPAuthorizationCredentials:
         return HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
 
-    assert auth.principal(
+    assert auth.bearer_identity(
         credentials(jwt.encode(claims, private, algorithm="RS256"))
     ) == (issuer, "person")
     invalid = [
@@ -48,5 +48,5 @@ def test_oidc_validation(monkeypatch: pytest.MonkeyPatch) -> None:
     ]
     for token in invalid:
         with pytest.raises(HTTPException) as error:
-            auth.principal(credentials(token))
+            auth.bearer_identity(credentials(token))
         assert error.value.status_code == 401

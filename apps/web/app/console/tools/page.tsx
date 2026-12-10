@@ -27,10 +27,10 @@ export default function ToolsPage() {
 
   const load = useCallback(async () => {
     if (!active) return;
-    const { token, space } = active;
+    const { space } = active;
     setError("");
     try {
-      setTools(await request<Tool[]>(spacePath(space.id, "/tools"), { token }));
+      setTools(await request<Tool[]>(spacePath(space.id, "/tools"), {}));
     } catch (cause) {
       setError(errorText(cause, "Could not load workspace tools."));
       setTools([]);
@@ -38,9 +38,7 @@ export default function ToolsPage() {
     if (auditVisible) {
       try {
         setAudit(
-          await request<Audit[]>(spacePath(space.id, "/tools/audit"), {
-            token,
-          }),
+          await request<Audit[]>(spacePath(space.id, "/tools/audit"), {}),
         );
       } catch {
         setAudit([]);

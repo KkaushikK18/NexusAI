@@ -71,7 +71,6 @@ export default function SalesDataPage() {
         await request<AnalyticsResult>(
           spacePath(active.space.id, "/analytics"),
           {
-            token: active.token,
             method: "POST",
             body: { question: question.trim() },
           },

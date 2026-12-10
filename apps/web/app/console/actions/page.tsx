@@ -20,7 +20,7 @@ export default function Page() {
   return (
     <div className="page">
       <div className="panel stack">
-        <ActionsPanel space={active.space.id} token={active.token} />
+        <ActionsPanel space={active.space.id} />
       </div>
     </div>
   );

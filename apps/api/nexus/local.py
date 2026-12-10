@@ -25,7 +25,7 @@ def bootstrap() -> None:
         runtime = urlunsplit(url._replace(netloc=f"nexus_app:{password}@{host}"))
         with path.open("x", encoding="utf8") as out:
             out.write(
-                f"NEXUS_RUNTIME_URL={runtime}\nDATABASE_URL={runtime}\nREDIS_URL={os.environ['REDIS_URL']}\nNEXUS_AUTH_MODE=local\nNEXUS_LOCAL_SECRET={secrets.token_urlsafe(48)}\n"
+                f"NEXUS_RUNTIME_URL={runtime}\nDATABASE_URL={runtime}\nREDIS_URL={os.environ['REDIS_URL']}\nNEXUS_AUTH_MODE=local\nNEXUS_LOCAL_WEB_LOGIN=1\nNEXUS_LOCAL_SECRET={secrets.token_urlsafe(48)}\n"
             )
     settings = dotenv_values(path)
     password = urlsplit(str(settings["NEXUS_RUNTIME_URL"])).password or ""

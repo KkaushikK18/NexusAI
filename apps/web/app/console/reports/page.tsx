@@ -10,7 +10,7 @@ import {
   SectionHead,
   StatusBadge,
 } from "../../components/ui";
-import { errorText, request, spacePath } from "../../lib/api";
+import { errorText, request, spacePath, sessionFetch } from "../../lib/api";
 import { dateTime, usdFromCents } from "../../lib/format";
 import { canGenerate } from "../../lib/permissions";
 import { useActiveWorkspace } from "../../lib/session";
@@ -32,7 +32,7 @@ export default function ReportsPage() {
     try {
       const list = await request<Entry[]>(
         spacePath(active.space.id, "/research"),
-        { token: active.token },
+        {},
       );
       setEntries(list);
     } catch (cause) {
@@ -50,7 +50,7 @@ export default function ReportsPage() {
         setReport(
           await request<ResearchReport>(
             spacePath(active.space.id, `/research/${id}`),
-            { token: active.token },
+            {},
           ),
         );
         window.history.replaceState(null, "", `/console/reports?id=${id}`);
@@ -104,7 +104,6 @@ export default function ReportsPage() {
       const created = await request<ResearchReport>(
         spacePath(active.space.id, "/research"),
         {
-          token: active.token,
           method: "POST",
           body: { objective: objective.trim() },
         },
@@ -128,9 +127,9 @@ export default function ReportsPage() {
     if (!active || !report) return;
     setError("");
     try {
-      const response = await fetch(
+      const response = await sessionFetch(
         spacePath(active.space.id, `/research/${report.id}/export/${format}`),
-        { headers: { Authorization: `Bearer ${active.token}` } },
+        {},
       );
       if (!response.ok)
         throw new Error(`Export failed (HTTP ${response.status}).`);

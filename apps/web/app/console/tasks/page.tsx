@@ -48,7 +48,7 @@ export default function TasksPage() {
     try {
       const list = await request<Workflow[]>(
         spacePath(active.space.id, "/workflows"),
-        { token: active.token },
+        {},
       );
       setRuns(list);
       const wanted =
@@ -103,7 +103,6 @@ export default function TasksPage() {
       const created = await request<Workflow>(
         spacePath(active.space.id, "/workflows"),
         {
-          token: active.token,
           method: "POST",
           body: {
             objective: objective.trim(),
@@ -131,7 +130,6 @@ export default function TasksPage() {
       const updated = await request<Workflow>(
         spacePath(active.space.id, `/workflows/${selected.id}/advance`),
         {
-          token: active.token,
           method: "POST",
           body: { revision: selected.revision },
         },
@@ -156,7 +154,7 @@ export default function TasksPage() {
     try {
       const updated = await request<Workflow>(
         spacePath(active.space.id, `/workflows/${selected.id}/cancel`),
-        { token: active.token, method: "POST", body: {} },
+        { method: "POST", body: {} },
       );
       setSelected(updated);
       await loadRuns();

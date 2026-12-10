@@ -10,7 +10,7 @@ import {
   SectionHead,
   Tabs,
 } from "../../components/ui";
-import { errorText, request, spacePath } from "../../lib/api";
+import { errorText, request, spacePath, sessionFetch } from "../../lib/api";
 import { count, dateTime } from "../../lib/format";
 import { canAdmin, canGenerate } from "../../lib/permissions";
 import { useActiveWorkspace } from "../../lib/session";
@@ -59,9 +59,7 @@ export default function MemoryPage() {
     if (!active || !generate) return;
     try {
       setEntries(
-        await request<MemoryEntry[]>(spacePath(active.space.id, "/memory"), {
-          token: active.token,
-        }),
+        await request<MemoryEntry[]>(spacePath(active.space.id, "/memory"), {}),
       );
     } catch (cause) {
       setError(errorText(cause, "Could not load memory entries."));
@@ -75,16 +73,17 @@ export default function MemoryPage() {
 
   useEffect(() => {
     if (!active || !generate) return;
-    const { token, space } = active;
-    request<Record<string, string>>(spacePath(space.id, "/memory/templates"), {
-      token,
-    })
+    const { space } = active;
+    request<Record<string, string>>(
+      spacePath(space.id, "/memory/templates"),
+      {},
+    )
       .then((value) => {
         setTemplates(value);
         setTemplate((current) => current || Object.keys(value)[0] || "");
       })
       .catch(() => setTemplates({}));
-    request<ReportSummary[]>(spacePath(space.id, "/research"), { token })
+    request<ReportSummary[]>(spacePath(space.id, "/research"), {})
       .then((list) => setReports(list))
       .catch(() => setReports([]));
   }, [active, generate]);
@@ -98,7 +97,6 @@ export default function MemoryPage() {
     request<ResearchReport>(
       spacePath(active.space.id, `/research/${reportId}`),
       {
-        token: active.token,
         signal: controller.signal,
       },
     )
@@ -161,7 +159,6 @@ export default function MemoryPage() {
       await request<{ id: string }>(
         spacePath(active.space.id, editing ? `/memory/${editing}` : "/memory"),
         {
-          token: active.token,
           method: editing ? "PUT" : "POST",
           body,
         },
@@ -182,11 +179,10 @@ export default function MemoryPage() {
     if (!active) return;
     setError("");
     try {
-      const response = await fetch(
+      const response = await sessionFetch(
         spacePath(active.space.id, `/memory/${entry.id}/invalidate`),
         {
           method: "POST",
-          headers: { Authorization: `Bearer ${active.token}` },
         },
       );
       if (!response.ok)
@@ -210,7 +206,6 @@ export default function MemoryPage() {
     setError("");
     try {
       await request(spacePath(active.space.id, `/memory/${entry.id}`), {
-        token: active.token,
         method: "DELETE",
       });
       setRecall(null);
@@ -241,7 +236,6 @@ export default function MemoryPage() {
         await request<RecallSelection>(
           spacePath(active.space.id, "/memory/recall"),
           {
-            token: active.token,
             method: "POST",
             body: { objective: objective.trim(), budget, strategy },
           },

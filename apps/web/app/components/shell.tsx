@@ -2,14 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import {
-  Fragment,
-  useEffect,
-  useMemo,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "./icons";
 import { CommandPalette, type Command } from "./command-palette";
 import { useTheme } from "./theme";
@@ -81,25 +74,10 @@ const NAV: NavItem[] = [
 const GROUPS = ["Operate", "Knowledge and data", "Platform"];
 
 function SignIn({ error }: { error: string }) {
-  const { connect, connecting } = useSession();
-  const [token, setToken] = useState("");
-  const [localError, setLocalError] = useState("");
-
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!token.trim()) {
-      setLocalError("Enter the access token issued for your account.");
-      return;
-    }
-    setLocalError("");
-    await connect(token);
-  }
-
-  const shown = localError || error;
-
+  const { connect, connecting, mode } = useSession();
   return (
     <main className="gate">
-      <form className="gate-card" onSubmit={onSubmit}>
+      <section className="gate-card">
         <div className="row">
           <span className="brand-mark" aria-hidden="true">
             N
@@ -107,51 +85,34 @@ function SignIn({ error }: { error: string }) {
           <span className="brand-name">NexusAI</span>
         </div>
         <div className="stack-sm">
-          <h1>Open the console</h1>
+          <h1>Sign in to NexusAI</h1>
           <p>
-            NexusAI authenticates with workspace access tokens. Paste the token
-            your administrator issued for this workspace. It stays in this tab
-            and is sent only to the NexusAI API.
+            {mode === "demo"
+              ? "Open the Meridian workspace on this local installation."
+              : mode === "oidc"
+                ? "Use your organization’s identity provider."
+                : "Browser sign-in is unavailable on this installation."}
           </p>
         </div>
-        <div className="field">
-          <label htmlFor="token">Access token</label>
-          <input
-            id="token"
-            className="input"
-            type="password"
-            autoComplete="off"
-            spellCheck={false}
-            placeholder="nx_…"
-            value={token}
-            onChange={(event) => setToken(event.target.value)}
-            aria-describedby="token-hint"
-          />
-          <span className="field-hint" id="token-hint">
-            Tokens are created by an administrator. Never share a token.
-          </span>
-        </div>
-        {shown ? <Alert tone="bad">{shown}</Alert> : null}
-        <button
-          type="submit"
-          className="btn btn-primary btn-block"
-          disabled={connecting}
-        >
-          {connecting ? (
-            <Icon name="spinner" className="spin" />
-          ) : (
-            <Icon name="arrow" />
-          )}
-          {connecting ? "Checking token" : "Continue"}
-        </button>
-        <p className="small dim">
-          No token yet?{" "}
-          <Link className="link" href="/">
-            Read how NexusAI access works
-          </Link>
-          .
-        </p>
-      </form>
+        {error && <Alert tone="bad">{error}</Alert>}
+        {mode !== "unavailable" && (
+          <button
+            type="button"
+            className="btn btn-primary btn-block"
+            onClick={() => void connect()}
+            disabled={connecting}
+          >
+            {connecting
+              ? "Signing in…"
+              : mode === "demo"
+                ? "Continue as Meridian admin"
+                : "Sign in with your organization"}
+          </button>
+        )}
+        <Link className="link" href="/">
+          Back to NexusAI
+        </Link>
+      </section>
     </main>
   );
 }
@@ -159,7 +120,7 @@ function SignIn({ error }: { error: string }) {
 export function ConsoleShell({ children }: { children: ReactNode }) {
   const {
     ready,
-    token,
+    authenticated,
     spaces,
     space,
     spaceId,
@@ -251,7 +212,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
       },
       {
         id: "sign-out",
-        label: "Sign out of this tab",
+        label: "Sign out",
         group: "Session",
         icon: "logout",
         run: () => disconnect(),
@@ -271,7 +232,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
     );
   }
 
-  if (!token) return <SignIn error={error} />;
+  if (!authenticated) return <SignIn error={error} />;
 
   return (
     <div className="app">
@@ -349,7 +310,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
               {space ? `${space.role} session` : "Session"}
             </span>
             <span className="small dim truncate" title={space?.id}>
-              {token ? `${token.slice(0, 4)}••••${token.slice(-4)}` : ""}
+              {space?.name ?? "Signed in"}
             </span>
           </div>
           <button
@@ -409,8 +370,8 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
             <div className="empty">
               <h3>No workspaces available</h3>
               <p>
-                This token is valid, but it is not a member of any workspace.
-                Ask an administrator to add it to one, then reload.
+                You are signed in. Your account has no workspace memberships
+                yet. Ask an administrator to add it to one, then reload.
               </p>
               <div className="row">
                 <button
@@ -426,7 +387,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
                   className="btn btn-quiet btn-sm"
                   onClick={disconnect}
                 >
-                  Use a different token
+                  Sign out
                 </button>
               </div>
             </div>

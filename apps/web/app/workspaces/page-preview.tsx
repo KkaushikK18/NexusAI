@@ -1,4 +1,5 @@
 "use client";
+import { sessionFetch } from "../lib/api";
 import { useEffect, useState } from "react";
 
 type Region = {
@@ -10,13 +11,13 @@ type Page = { name: string; regions: Region[]; width: number; height: number };
 
 export default function PagePreview({
   base,
-  token,
+
   doc,
   page,
   ask,
 }: {
   base: string;
-  token: string;
+
   doc: string;
   page: number;
   ask: boolean;
@@ -32,11 +33,13 @@ export default function PagePreview({
   useEffect(() => {
     const controller = new AbortController();
     const options = {
-      headers: { Authorization: `Bearer ${token}` },
       signal: controller.signal,
     };
     let objectUrl = "";
-    Promise.all([fetch(path, options), fetch(`${path}/preview`, options)])
+    Promise.all([
+      sessionFetch(path, options),
+      sessionFetch(`${path}/preview`, options),
+    ])
       .then(async ([meta, preview]) => {
         if (!meta.ok || !preview.ok)
           throw Error("Page preview is unavailable.");
@@ -55,7 +58,7 @@ export default function PagePreview({
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [path, token]);
+  }, [path]);
   const region = highlight === null ? undefined : metadata?.regions[highlight];
   return (
     <article>
@@ -119,10 +122,9 @@ export default function PagePreview({
             setBusy(true);
             setError("");
             setAnswer("");
-            void fetch(`${path}/interpret`, {
+            void sessionFetch(`${path}/interpret`, {
               method: "POST",
               headers: {
-                Authorization: `Bearer ${token}`,
                 "Content-Type": "application/json",
               },
               body: JSON.stringify({ question, send_to_gemini: true }),

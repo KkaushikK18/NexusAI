@@ -11,7 +11,7 @@ import {
   SectionHead,
   StatusBadge,
 } from "../../components/ui";
-import { errorText, request, spacePath } from "../../lib/api";
+import { errorText, request, spacePath, sessionFetch } from "../../lib/api";
 import { dateTime } from "../../lib/format";
 import { canGenerate, canWriteKnowledge } from "../../lib/permissions";
 import { useActiveWorkspace } from "../../lib/session";
@@ -42,7 +42,7 @@ export default function KnowledgePage() {
       setDocuments(
         await request<Document[]>(
           spacePath(active.space.id, "/knowledge/documents"),
-          { token: active.token },
+          {},
         ),
       );
     } catch (cause) {
@@ -81,11 +81,11 @@ export default function KnowledgePage() {
     try {
       const form = new FormData();
       form.append("file", file);
-      const response = await fetch(
+      const response = await sessionFetch(
         spacePath(active.space.id, "/knowledge/documents"),
         {
           method: "POST",
-          headers: { Authorization: `Bearer ${active.token}` },
+
           body: form,
         },
       );
@@ -119,11 +119,10 @@ export default function KnowledgePage() {
       return;
     setError("");
     try {
-      const response = await fetch(
+      const response = await sessionFetch(
         spacePath(active.space.id, `/knowledge/documents/${doc.id}`),
         {
           method: "DELETE",
-          headers: { Authorization: `Bearer ${active.token}` },
         },
       );
       if (!response.ok && response.status !== 204) {
@@ -144,7 +143,7 @@ export default function KnowledgePage() {
     try {
       const pages = await request<number[]>(
         spacePath(active.space.id, `/knowledge/documents/${doc.id}/pages`),
-        { token: active.token },
+        {},
       );
       if (!pages.length)
         throw Error(
@@ -163,7 +162,7 @@ export default function KnowledgePage() {
     try {
       await request(
         spacePath(active.space.id, `/knowledge/documents/${doc.id}/reindex`),
-        { token: active.token, method: "POST" },
+        { method: "POST" },
       );
       if (preview?.doc === doc.id) setPreview(null);
       setNotice(`${doc.name} queued for reindexing.`);
@@ -400,7 +399,6 @@ export default function KnowledgePage() {
           <PagePreview
             key={`${preview.doc}-${preview.page}`}
             base={spacePath(active.space.id, "/knowledge")}
-            token={active.token}
             doc={preview.doc}
             page={preview.page}
             ask={canGenerate(active.space.role)}
