@@ -1,6 +1,6 @@
 # NexusAI implementation roadmap
 
-Phases 0–11 are implemented locally. Phase 12 covers multimodal intelligence.
+Phases 0–12 are implemented locally. Phase 13 covers security consolidation.
 
 ## PHASE 0 — Engineering foundation
 

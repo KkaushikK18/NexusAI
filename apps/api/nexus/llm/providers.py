@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 from collections.abc import AsyncGenerator
@@ -92,9 +93,13 @@ GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/openai/"
 
 
 class GeminiProvider:
-    def __init__(self, model: Model, key: str):
+    def __init__(self, model: Model, key: str, *, image: bytes | None = None):
         self.model = model
         self.key = key
+        self.image = image
+
+    def with_image(self, image: bytes) -> "GeminiProvider":
+        return GeminiProvider(self.model, self.key, image=image)
 
     async def stream(
         self, request: Generation, prompt: Prompt
@@ -103,6 +108,17 @@ class GeminiProvider:
             {"role": "system", "content": prompt.system},
             {"role": "user", "content": request.objective},
         ]
+        if self.image is not None:
+            uri = "data:image/jpeg;base64," + base64.b64encode(self.image).decode(
+                "ascii"
+            )
+            messages[1] = {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": request.objective},
+                    {"type": "image_url", "image_url": {"url": uri}},
+                ],
+            }
         fmt: ResponseFormat = {"type": "text"}
         if prompt.schema:
             fmt = {

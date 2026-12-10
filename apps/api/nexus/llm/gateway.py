@@ -23,6 +23,7 @@ class Run:
     prompt: Prompt
     provider: Provider
     max_attempts: int = 2
+    input_overhead: int = 0
 
     @classmethod
     async def start(
@@ -33,14 +34,30 @@ class Run:
         provider: Provider,
         *,
         max_attempts: int = 2,
+        input_overhead: int = 0,
     ) -> "Run":
         run = uuid4()
         prompt = PROMPTS[request.prompt, request.version]
         attempt = await asyncio.to_thread(
-            ledger.reserve, identity, workspace, run, request, prompt, provider.model
+            ledger.reserve,
+            identity,
+            workspace,
+            run,
+            request,
+            prompt,
+            provider.model,
+            input_overhead,
         )
         return cls(
-            run, attempt, identity, workspace, request, prompt, provider, max_attempts
+            run,
+            attempt,
+            identity,
+            workspace,
+            request,
+            prompt,
+            provider,
+            max_attempts,
+            input_overhead,
         )
 
     async def events(self) -> AsyncGenerator[dict[str, object]]:
@@ -122,4 +139,5 @@ class Run:
                 self.request,
                 self.prompt,
                 model,
+                self.input_overhead,
             )

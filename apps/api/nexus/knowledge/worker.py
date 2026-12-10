@@ -1,11 +1,15 @@
+import csv
 import os
 import time
 from pathlib import Path
 
 import psycopg
 from dotenv import load_dotenv
+from PIL import Image
+from psycopg.types.json import Jsonb
 
-from nexus.knowledge.index import EMBEDDING_MODEL, chunks, embedding
+from nexus.knowledge.index import EMBEDDING_MODEL, chunks, embedding, split_passages
+from nexus.knowledge.visual import IMAGES, csv_rows, pages
 
 
 def process(connection: psycopg.Connection[tuple[object, ...]]) -> bool:
@@ -19,26 +23,84 @@ def process(connection: psycopg.Connection[tuple[object, ...]]) -> bool:
         doc, space, name, original = row
         assert isinstance(name, str) and isinstance(original, bytes)
         try:
-            records = [
-                (space, doc, i, location, body, str(embedding(body)))
-                for i, (location, body) in enumerate(chunks(name, original), 1)
-            ]
-        except (ValueError, TypeError, KeyError, OSError, RecursionError):
+            records: list[tuple[str, str, int | None, str]] = []
+            previews = []
+            suffix = Path(name).suffix.lower()
+            if suffix == ".pdf" or suffix in IMAGES:
+                for page in pages(name, original):
+                    previews.append(
+                        (
+                            space,
+                            doc,
+                            page.number,
+                            page.preview,
+                            page.width,
+                            page.height,
+                            Jsonb(page.regions),
+                        )
+                    )
+                    for location, mode, value in page.passages:
+                        if value.strip():
+                            records.extend(
+                                (loc, body, page.number, mode)
+                                for loc, body in split_passages(
+                                    iter([(location, value)])
+                                )
+                            )
+                    if len(records) > 250:
+                        raise ValueError("too_many_passages")
+            elif suffix == ".csv":
+                records.extend(
+                    (loc, body, None, "table")
+                    for loc, body in split_passages(csv_rows(original))
+                )
+            else:
+                records.extend(
+                    (loc, body, None, "text") for loc, body in chunks(name, original)
+                )
+            if not records and not previews:
+                raise ValueError("no_evidence")
+        except (
+            ValueError,
+            TypeError,
+            KeyError,
+            OSError,
+            RecursionError,
+            csv.Error,
+            Image.DecompressionBombError,
+        ):
             connection.execute(
-                "UPDATE knowledge.documents SET state='failed',error='Could not extract supported text' WHERE id=%s",
+                "UPDATE knowledge.documents SET state='failed',error='Could not extract supported evidence' WHERE id=%s",
                 (doc,),
             )
             return True
         with connection.cursor() as cursor:
+            cursor.execute(
+                "DELETE FROM knowledge.pages WHERE workspace_id=%s AND document_id=%s",
+                (space, doc),
+            )
+            cursor.execute(
+                "DELETE FROM knowledge.chunks WHERE workspace_id=%s AND document_id=%s",
+                (space, doc),
+            )
             cursor.executemany(
                 """
-              INSERT INTO knowledge.chunks(workspace_id,document_id,ordinal,location,body,embedding)
-              VALUES (%s,%s,%s,%s,%s,%s::vector)
+              INSERT INTO knowledge.chunks(workspace_id,document_id,ordinal,location,body,embedding,page,modality)
+              VALUES (%s,%s,%s,%s,%s,%s::vector,%s,%s)
             """,
-                records,
+                [
+                    (space, doc, i, loc, body, str(embedding(body)), page, mode)
+                    for i, (loc, body, page, mode) in enumerate(records, 1)
+                ],
+            )
+            cursor.executemany(
+                """INSERT INTO knowledge.pages
+                   (workspace_id,document_id,page,preview,width,height,regions)
+                   VALUES (%s,%s,%s,%s,%s,%s,%s)""",
+                previews,
             )
         connection.execute(
-            "UPDATE knowledge.documents SET state='ready',embedding_model=%s WHERE id=%s",
+            "UPDATE knowledge.documents SET state='ready',parser_version=2,embedding_model=%s WHERE id=%s",
             (EMBEDDING_MODEL, doc),
         )
     return True

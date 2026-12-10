@@ -31,7 +31,7 @@ SCOPE = """
  WHERE c.workspace_id=:w AND d.state='ready'
  AND (CAST(:document AS uuid) IS NULL OR d.id=CAST(:document AS uuid))
 """
-COLUMNS = "d.name,c.document_id,c.ordinal,c.location,c.body"
+COLUMNS = "d.name,c.document_id,c.ordinal,c.location,c.body,c.page,c.modality"
 
 
 @dataclass(frozen=True)
@@ -41,6 +41,8 @@ class Passage:
     ordinal: int
     location: str
     body: str
+    page: int | None = None
+    modality: str = "text"
 
     @property
     def key(self) -> tuple[UUID, int]:

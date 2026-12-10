@@ -84,3 +84,5 @@ See the [Phase 1 walkthrough](docs/PHASE_1.md) for local sign-in, workspace crea
 [Phase 10 memory, context budgeting and evaluation](docs/PHASE_10.md)
 
 [Phase 11 approvals, execution receipts and recovery](docs/PHASE_11.md)
+
+[Phase 12 multimodal retrieval, OCR and page previews](docs/PHASE_12.md)

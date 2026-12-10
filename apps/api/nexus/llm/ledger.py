@@ -35,8 +35,11 @@ def reserve(
     request: Generation,
     prompt: Prompt,
     model: Model,
+    input_overhead: int = 0,
 ) -> UUID:
-    ceiling = estimate_input(request, prompt) + request.max_output_tokens
+    ceiling = (
+        estimate_input(request, prompt) + request.max_output_tokens + input_overhead
+    )
     attempt = uuid4()
     with transaction(identity) as db:
         require(db, space, "llm:generate")

@@ -8,7 +8,7 @@ from pathlib import Path
 from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
-FORMATS = {".txt", ".md", ".csv", ".pdf"}
+FORMATS = {".txt", ".md", ".csv", ".pdf", ".jpg", ".jpeg", ".png"}
 MAX_BYTES = 2 * 1024 * 1024
 DIMENSIONS = 384
 EMBEDDING_MODEL = "signed-word-hash-v1"
@@ -76,8 +76,12 @@ def parse(name: str, original: bytes) -> Iterator[tuple[str, str]]:
 
 
 def chunks(name: str, original: bytes) -> Iterator[tuple[str, str]]:
+    yield from split_passages(parse(name, original))
+
+
+def split_passages(parts: Iterator[tuple[str, str]]) -> Iterator[tuple[str, str]]:
     count = 0
-    for location, value in parse(name, original):
+    for location, value in parts:
         if "\0" in value or len(value) > 250_000:
             raise ValueError("unsupported_text")
         words = re.findall(r"\S{1,120}", value)

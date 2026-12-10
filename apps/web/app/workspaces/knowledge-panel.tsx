@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import PagePreview from "./page-preview";
 
 type Doc = {
   id: string;
@@ -13,6 +14,9 @@ type Citation = {
   excerpt: string;
   location: string;
   ordinal: number;
+  document_id: string;
+  page: number | null;
+  modality: string;
 };
 type Answer = {
   answer: string;
@@ -40,6 +44,11 @@ export default function KnowledgePanel({
   const [question, setQuestion] = useState("");
   const [variant, setVariant] = useState("hybrid");
   const [documentId, setDocumentId] = useState("");
+  const [preview, setPreview] = useState<{
+    doc: string;
+    page: number;
+    pages: number[];
+  } | null>(null);
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -160,14 +169,14 @@ export default function KnowledgePanel({
                 <input
                   name="file"
                   type="file"
-                  accept=".pdf,.md,.txt,.csv"
+                  accept=".pdf,.md,.txt,.csv,.jpg,.jpeg,.png"
                   required
                   disabled={busy}
                   aria-describedby="formats"
                 />
               </label>
               <small id="formats">
-                PDF with selectable text, Markdown, TXT or CSV · up to 2 MiB
+                PDF, PNG, JPEG, Markdown, TXT or CSV · up to 2 MiB
               </small>
               <button type="submit" disabled={busy}>
                 Upload
@@ -190,6 +199,42 @@ export default function KnowledgePanel({
                           : (d.error ?? "Indexing failed")}
                     </p>
                   </div>
+                  {d.state === "ready" &&
+                    /\.(pdf|jpe?g|png)$/i.test(d.name) && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void submit(async () => {
+                            const pages: number[] = await (
+                              await request(`/documents/${d.id}/pages`, "GET")
+                            ).json();
+                            if (!pages.length)
+                              throw Error(
+                                "This document has no page previews. Reindex to generate them.",
+                              );
+                            setPreview({ doc: d.id, page: pages[0], pages });
+                          })
+                        }
+                      >
+                        View pages
+                      </button>
+                    )}
+                  {write && d.state !== "queued" && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void submit(async () => {
+                          await request(`/documents/${d.id}/reindex`, "POST");
+                          setPreview(null);
+                          setAnswer(null);
+                        })
+                      }
+                    >
+                      Reindex
+                    </button>
+                  )}
                   {write && (
                     <button
                       type="button"
@@ -199,6 +244,7 @@ export default function KnowledgePanel({
                         void submit(async () => {
                           await request(`/documents/${d.id}`, "DELETE");
                           setAnswer(null);
+                          if (preview?.doc === d.id) setPreview(null);
                         })
                       }
                     >
@@ -219,11 +265,14 @@ export default function KnowledgePanel({
             onSubmit={(e) => {
               e.preventDefault();
               setAnswer(null);
+              const submitter = (e.nativeEvent as SubmitEvent)
+                .submitter as HTMLButtonElement | null;
+              const local = submitter?.value === "local";
               void submit(async () => {
                 setAnswer(
                   await (
                     await request(
-                      "/ask",
+                      local ? "/search" : "/ask",
                       "POST",
                       JSON.stringify({
                         question,
@@ -292,13 +341,25 @@ export default function KnowledgePanel({
             >
               {busy ? "Looking for evidence…" : "Ask question"}
             </button>
+            <button
+              type="submit"
+              value="local"
+              disabled={busy || !ready || question.trim().length < 3}
+            >
+              Find evidence locally
+            </button>
           </form>
           {answer && (
             <article className="knowledge-answer" aria-live="polite">
               <h3>
-                {answer.provider === "mock" ? "Retrieved passage" : "Answer"}
+                {answer.provider === "mock" || !answer.answer
+                  ? "Retrieved evidence"
+                  : "Answer"}
               </h3>
-              <p>{answer.answer}</p>
+              {answer.answer && <p>{answer.answer}</p>}
+              {!answer.answer && !answer.citations.length && (
+                <p>No matching evidence.</p>
+              )}
               {answer.retrieval && (
                 <small>
                   Search: {answer.retrieval.variant}
@@ -314,11 +375,57 @@ export default function KnowledgePanel({
                     [{c.source}] {c.name} · {c.location}, passage {c.ordinal}
                   </summary>
                   <blockquote>{c.excerpt}</blockquote>
+                  {c.page !== null && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPreview({
+                          doc: c.document_id,
+                          page: c.page as number,
+                          pages: [c.page as number],
+                        })
+                      }
+                    >
+                      Inspect {c.modality} on page {c.page}
+                    </button>
+                  )}
                 </details>
               ))}
             </article>
           )}
         </>
+      )}
+      {preview && (
+        <section>
+          <button type="button" onClick={() => setPreview(null)}>
+            Close page preview
+          </button>
+          {preview.pages.length > 1 && (
+            <label>
+              Page
+              <select
+                value={preview.page}
+                onChange={(e) =>
+                  setPreview({ ...preview, page: Number(e.target.value) })
+                }
+              >
+                {preview.pages.map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <PagePreview
+            key={`${preview.doc}-${preview.page}`}
+            base={base}
+            token={token}
+            doc={preview.doc}
+            page={preview.page}
+            ask={ask}
+          />
+        </section>
       )}
       {error && <p role="alert">{error}</p>}
     </section>

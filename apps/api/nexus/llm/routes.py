@@ -4,7 +4,7 @@ from contextlib import aclosing
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
 from nexus.auth import principal
@@ -32,6 +32,8 @@ async def generate(
 async def complete(
     space: UUID, body: Generation, identity: Identity, provider: Adapter
 ) -> dict[str, object]:
+    if body.prompt == "vision":
+        raise HTTPException(422, "Select a document page for vision.")
     run = await Run.start(identity, space, body, provider)
     async with aclosing(run.events()) as events:
         async for event in events:
@@ -46,6 +48,8 @@ async def stream(
 ) -> StreamingResponse:
     if body.prompt in {"grounded", "agent"}:
         raise GatewayError(422, "use_workspace_feature_endpoint")
+    if body.prompt == "vision":
+        raise HTTPException(422, "Select a document page for vision.")
     run = await Run.start(identity, space, body, provider)
 
     async def frames() -> AsyncIterator[str]:
