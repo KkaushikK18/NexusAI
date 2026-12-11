@@ -178,3 +178,60 @@ def test_oidc_cookie_flow(monkeypatch: pytest.MonkeyPatch) -> None:
             == 204
         )
         assert client.get("/api/v1/me").status_code == 401
+
+
+@pytest.mark.usefixtures("database", "session_cache")
+def test_workspace_invitation_signup() -> None:
+    from test_enterprise import headers
+
+    origin = {"Origin": "http://127.0.0.1:3000"}
+    admin = headers("invitation-owner")
+    visitor = headers("uninvited")
+    email = f"{uuid4().hex}@example.test"
+    password = secrets.token_urlsafe(24)
+    with TestClient(app, base_url=origin["Origin"]) as client:
+        workspace = client.post(
+            "/api/v1/workspaces", headers=admin, json={"name": "Invite test"}
+        )
+        assert workspace.status_code == 201
+        path = f"/api/v1/workspaces/{workspace.json()['id']}/invites"
+        assert (
+            client.post(
+                path, headers=visitor, json={"email": email, "role": "administrator"}
+            ).status_code
+            == 404
+        )
+        issued = client.post(
+            path, headers=admin, json={"email": email, "role": "viewer"}
+        )
+        assert issued.status_code == 201
+        payload = {
+            "email": email,
+            "password": password,
+            "invitation": issued.json()["code"],
+        }
+        assert client.post(START + "/signup", json=payload).status_code == 403
+        assert (
+            client.post(
+                START + "/signup",
+                headers=origin,
+                json={**payload, "email": f"{uuid4().hex}@example.test"},
+            ).status_code
+            == 409
+        )
+        assert (
+            client.post(START + "/signup", headers=origin, json=payload).status_code
+            == 204
+        )
+        assert client.get("/api/v1/workspaces").json()[0]["role"] == "viewer"
+        assert (
+            client.post(START + "/signup", headers=origin, json=payload).status_code
+            == 409
+        )
+        assert (
+            client.post(
+                path, headers=origin, json={"email": email, "role": "administrator"}
+            ).status_code
+            == 403
+        )
+        assert client.post(START + "/logout", headers=origin).status_code == 204

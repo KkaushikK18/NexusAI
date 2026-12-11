@@ -74,16 +74,27 @@ export default function EvaluationPanel({ space }: { space: string }) {
     }
   }
   return (
-    <section>
-      <h2>Evaluation laboratory</h2>
-      <button type="button" disabled={busy} onClick={() => void load()}>
-        {busy
-          ? "Loading…"
-          : report
-            ? "Refresh evaluation results"
-            : "Load evaluation results"}
-      </button>
-      {error && <p role="alert">{error}</p>}
+    <section className="card card-pad stack">
+      <div className="row-between">
+        <h2>Benchmark results</h2>
+        <button
+          className="btn btn-primary"
+          type="button"
+          disabled={busy}
+          onClick={() => void load()}
+        >
+          {busy
+            ? "Loading…"
+            : report
+              ? "Refresh evaluation results"
+              : "Load evaluation results"}
+        </button>
+      </div>
+      {error && (
+        <p className="alert alert-bad" role="alert">
+          {error}
+        </p>
+      )}
       {report && !report.current && (
         <p>No local evaluation artifacts are available.</p>
       )}
@@ -110,50 +121,62 @@ export default function EvaluationPanel({ space }: { space: string }) {
               Comparison requires a baseline with the same dataset fingerprint.
             </p>
           )}
-          <label>
-            Suite
-            <select value={suite} onChange={(e) => setSuite(e.target.value)}>
-              {suites.map((name) => (
-                <option key={name}>{name}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Data split
-            <select value={split} onChange={(e) => setSplit(e.target.value)}>
-              <option value="held-out">Held out</option>
-              <option value="development">Development</option>
-            </select>
-          </label>
-          {rows.length ? (
-            <table>
-              <caption>Evaluation metrics</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Architecture</th>
-                  <th scope="col">Metric</th>
-                  <th scope="col">Current</th>
-                  <th scope="col">Baseline</th>
-                  <th scope="col">Delta</th>
-                  <th scope="col">Samples</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr key={`${row.arm}-${row.metric}`}>
-                    <td>{row.arm}</td>
-                    <th scope="row">{row.metric.replaceAll("_", " ")}</th>
-                    <td>{display(row.value)}</td>
-                    <td>{display(row.baseline)}</td>
-                    <td>
-                      {row.delta && row.delta > 0 ? "+" : ""}
-                      {display(row.delta)}
-                    </td>
-                    <td>{row.samples}</td>
-                  </tr>
+          <div className="grid grid-2">
+            <label className="field">
+              Suite
+              <select
+                className="select"
+                value={suite}
+                onChange={(e) => setSuite(e.target.value)}
+              >
+                {suites.map((name) => (
+                  <option key={name}>{name}</option>
                 ))}
-              </tbody>
-            </table>
+              </select>
+            </label>
+            <label className="field">
+              Data split
+              <select
+                className="select"
+                value={split}
+                onChange={(e) => setSplit(e.target.value)}
+              >
+                <option value="held-out">Held out</option>
+                <option value="development">Development</option>
+              </select>
+            </label>
+          </div>
+          {rows.length ? (
+            <section className="table-wrap" aria-label="Evaluation metrics">
+              <table>
+                <caption>Evaluation metrics</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Architecture</th>
+                    <th scope="col">Metric</th>
+                    <th scope="col">Current</th>
+                    <th scope="col">Baseline</th>
+                    <th scope="col">Delta</th>
+                    <th scope="col">Samples</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row) => (
+                    <tr key={`${row.arm}-${row.metric}`}>
+                      <td>{row.arm}</td>
+                      <th scope="row">{row.metric.replaceAll("_", " ")}</th>
+                      <td>{display(row.value)}</td>
+                      <td>{display(row.baseline)}</td>
+                      <td>
+                        {row.delta && row.delta > 0 ? "+" : ""}
+                        {display(row.delta)}
+                      </td>
+                      <td>{row.samples}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
           ) : (
             <p>No results for this suite and split.</p>
           )}

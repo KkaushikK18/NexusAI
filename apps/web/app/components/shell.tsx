@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { AuthGate } from "./auth-gate";
+import { Brand } from "./brand";
 import { Icon, type IconName } from "./icons";
 import { CommandPalette, type Command } from "./command-palette";
-import { useTheme } from "./theme";
 import { canAdmin, canWriteKnowledge } from "../lib/permissions";
 import { useSession } from "../lib/session";
-import { Alert } from "./ui";
 
 type NavItem = {
   href: string;
@@ -73,92 +73,6 @@ const NAV: NavItem[] = [
 
 const GROUPS = ["Operate", "Knowledge and data", "Platform"];
 
-function SignIn({ error }: { error: string }) {
-  const { connect, connecting, mode } = useSession();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  return (
-    <main className="gate">
-      <section className="gate-card">
-        <div className="row">
-          <span className="brand-mark" aria-hidden="true">
-            N
-          </span>
-          <span className="brand-name">NexusAI</span>
-        </div>
-        <div className="stack-sm">
-          <h1>Sign in to NexusAI</h1>
-          <p>
-            {mode === "password"
-              ? "Use the email and password assigned to your workspace account."
-              : mode === "oidc"
-                ? "Use your organization’s identity provider."
-                : "Browser sign-in is unavailable on this installation."}
-          </p>
-        </div>
-        {error && <Alert tone="bad">{error}</Alert>}
-        {mode === "password" && (
-          <form
-            className="stack"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void connect({ email, password }).finally(() => setPassword(""));
-            }}
-          >
-            <div className="field">
-              <label htmlFor="login-email">Email</label>
-              <input
-                className="input"
-                type="email"
-                id="login-email"
-                autoComplete="username"
-                required
-                maxLength={254}
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                disabled={connecting}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="login-password">Password</label>
-              <input
-                className="input"
-                type="password"
-                id="login-password"
-                autoComplete="current-password"
-                required
-                maxLength={256}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                disabled={connecting}
-              />
-            </div>
-            <button
-              type="submit"
-              className="btn btn-primary btn-block"
-              disabled={connecting}
-            >
-              {connecting ? "Signing in…" : "Sign in"}
-            </button>
-          </form>
-        )}
-        {mode === "oidc" && (
-          <button
-            type="button"
-            className="btn btn-primary btn-block"
-            onClick={() => void connect()}
-          >
-            Sign in with your organization
-          </button>
-        )}
-        <Link className="link" href="/">
-          Back to NexusAI
-        </Link>
-      </section>
-    </main>
-  );
-}
-
 export function ConsoleShell({ children }: { children: ReactNode }) {
   const {
     ready,
@@ -166,12 +80,10 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
     spaces,
     space,
     spaceId,
-    error,
     selectSpace,
     disconnect,
     reloadSpaces,
   } = useSession();
-  const { theme, mounted, toggle } = useTheme();
   const pathname = usePathname();
   const router = useRouter();
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -246,13 +158,6 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
     return [
       ...nav,
       {
-        id: "theme",
-        label: `Use ${theme === "dark" ? "light" : "dark"} theme`,
-        group: "Preferences",
-        icon: theme === "dark" ? "sun" : "moon",
-        run: () => toggle(),
-      },
-      {
         id: "sign-out",
         label: "Sign out",
         group: "Session",
@@ -260,7 +165,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
         run: () => disconnect(),
       },
     ];
-  }, [disconnect, router, theme, toggle, visibleNav]);
+  }, [disconnect, router, visibleNav]);
 
   if (!ready) {
     return (
@@ -274,7 +179,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
     );
   }
 
-  if (!authenticated) return <SignIn error={error} />;
+  if (!authenticated) return <AuthGate />;
 
   return (
     <div className="app">
@@ -290,12 +195,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
         />
       ) : null}
       <aside className="sidebar" data-open={menuOpen} aria-label="Primary">
-        <Link className="side-brand" href="/console">
-          <span className="brand-mark" aria-hidden="true">
-            N
-          </span>
-          <span className="brand-name">NexusAI</span>
-        </Link>
+        <Brand href="/console" compact />
 
         <div className="side-workspace">
           <label className="eyebrow" htmlFor="workspace-select">
@@ -305,6 +205,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
             id="workspace-select"
             className="select"
             value={spaceId}
+            title={space?.name}
             onChange={(event) => selectSpace(event.target.value)}
             disabled={spaces.length === 0}
           >
@@ -313,7 +214,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
             ) : null}
             {spaces.map((item) => (
               <option key={item.id} value={item.id}>
-                {item.name} · {item.role}
+                {item.name}
               </option>
             ))}
           </select>
@@ -388,22 +289,6 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
             <Icon name="search" size={13} />
             <span>Search</span>
             <span className="kbd">⌘K</span>
-          </button>
-          <button
-            type="button"
-            className="btn btn-quiet btn-icon"
-            onClick={toggle}
-            aria-label={
-              theme === "dark"
-                ? "Switch to light theme"
-                : "Switch to dark theme"
-            }
-          >
-            {mounted ? (
-              <Icon name={theme === "dark" ? "sun" : "moon"} />
-            ) : (
-              <Icon name="moon" />
-            )}
           </button>
         </header>
 

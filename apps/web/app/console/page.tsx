@@ -105,7 +105,7 @@ export default function OverviewPage() {
       <PageHeader
         eyebrow={`${active.space.role} · ${shortDate(new Date().toISOString())}`}
         title={active.space.name}
-        description="Everything the workspace knows, what it has run, and what it has published."
+        description="Review your sources, resume an investigation, or open a saved report."
         actions={
           <>
             <Link className="btn btn-secondary" href="/console/knowledge">
@@ -114,15 +114,22 @@ export default function OverviewPage() {
             </Link>
             <Link className="btn btn-primary" href="/console/workspace">
               <Icon name="arrow" />
-              Investigate
+              {canGenerate(active.space.role)
+                ? "New investigation"
+                : "Search evidence"}
             </Link>
           </>
         }
       />
 
-      <div className="grid grid-4">
+      <div className="grid grid-4 overview-metrics">
         <div className="stat">
-          <p className="stat-label">Documents ready</p>
+          <div className="stat-top">
+            <p className="stat-label">Documents ready</p>
+            <span className="feature-icon">
+              <Icon name="knowledge" size={15} />
+            </span>
+          </div>
           <p className="stat-value">
             {readyDocuments === null ? "—" : readyDocuments}
           </p>
@@ -135,7 +142,12 @@ export default function OverviewPage() {
           </p>
         </div>
         <div className="stat">
-          <p className="stat-label">Tools available</p>
+          <div className="stat-top">
+            <p className="stat-label">Tools available</p>
+            <span className="feature-icon">
+              <Icon name="tools" size={15} />
+            </span>
+          </div>
           <p className="stat-value">
             {tools.data === null ? "—" : tools.data.length}
           </p>
@@ -144,7 +156,12 @@ export default function OverviewPage() {
           </p>
         </div>
         <div className="stat">
-          <p className="stat-label">Saved runs</p>
+          <div className="stat-top">
+            <p className="stat-label">Saved runs</p>
+            <span className="feature-icon">
+              <Icon name="tasks" size={15} />
+            </span>
+          </div>
           <p className="stat-value">
             {runs.data === null ? "—" : runs.data.length}
           </p>
@@ -153,7 +170,12 @@ export default function OverviewPage() {
           </p>
         </div>
         <div className="stat">
-          <p className="stat-label">Reports</p>
+          <div className="stat-top">
+            <p className="stat-label">Reports</p>
+            <span className="feature-icon">
+              <Icon name="reports" size={15} />
+            </span>
+          </div>
           <p className="stat-value">
             {reports.data === null ? "—" : reports.data.length}
           </p>
@@ -163,8 +185,8 @@ export default function OverviewPage() {
         </div>
       </div>
 
-      <div className="grid grid-2">
-        <section>
+      <div className="overview-detail">
+        <section className="card card-pad">
           <SectionHead
             title="Recent runs"
             hint="Continue a saved plan where it stopped."
@@ -256,7 +278,7 @@ export default function OverviewPage() {
             </div>
           </section>
 
-          <section>
+          <section className="card card-pad">
             <SectionHead title="Recent reports" />
             {reports.data === null && !reports.error ? (
               <Loading label="Loading reports" />

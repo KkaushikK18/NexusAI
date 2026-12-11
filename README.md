@@ -31,7 +31,11 @@ Open [System status](http://127.0.0.1:3000) or [API documentation](http://127.0.
 
 ## Web interface
 
-The landing page at `/` describes the product and reads the API readiness probe. The console at `/console` is where work happens: sign in with your workspace email and password. The browser session works across tabs and expires after eight hours. Console sections are Overview, Workspace (investigations and document questions), Tasks (saved plans), Knowledge, Sales data, Reports, Memory, Tools, Settings, Controlled actions and Evaluation. Available controls depend on the active workspace role. Press `Cmd/Ctrl+K` or `/` for the command palette. Theme preference is stored in a cookie and rendered by the server, so there is no flash on load.
+The landing page at `/` previews an example investigation and shows live service readiness. Sign in at `/login` with your workspace email and password. The browser session works across tabs and expires after eight hours. The console includes Overview, Workspace, Tasks, Knowledge, Sales data, Reports, Memory, Tools, Settings, Controlled actions and Evaluation. Available controls depend on the active workspace role. Press `Cmd/Ctrl+K` or `/` for the command palette. The interface uses a fixed black, white and silver theme across public pages and the console.
+
+In password mode, workspace administrators can create a signup link under Settings → Invite a member. They select the email address and role, then share the link. It expires after 24 hours and can be redeemed once with that email. Apply the latest migration before issuing invitations. New members can also paste their invitation code at `/signup`.
+
+Local redesign verification passed all 39 API tests, Ruff, mypy, Biome, TypeScript and the production build. Chromium checks covered the public pages and all 11 console sections at 1440 px and 390 px, theme persistence and system preference, mobile navigation, and sign-in and sign-out for all four roles. The API suite verified invitation redemption and role enforcement. Hosted OIDC and live Gemini requests were outside this local smoke check.
 
 ## Demonstrate a dependency outage
 

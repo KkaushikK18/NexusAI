@@ -1,301 +1,155 @@
-import Link from "next/link";
 import type { Metadata } from "next";
-import { Icon } from "./components/icons";
+import Link from "next/link";
+import { Brand } from "./components/brand";
+import { Icon, type IconName } from "./components/icons";
 
 export const metadata: Metadata = {
-  title: "NexusAI — Answers with evidence",
+  title: "NexusAI | Evidence for every decision",
   description:
-    "An AI workspace for enterprise questions: answers with citations, budgeted agent runs, approved tools and an audit trail.",
+    "Investigate questions across documents, approved tools and business data in an evidence-first workspace.",
 };
 
-export const dynamic = "force-dynamic";
-
-type Checks = { postgres: boolean; redis: boolean } | null;
-
-async function readChecks(): Promise<Checks> {
+async function health(): Promise<"online" | "degraded" | "unknown"> {
   try {
     const response = await fetch(
       new URL("/ready", process.env.NEXUS_API_URL ?? "http://127.0.0.1:8001"),
-      { cache: "no-store", signal: AbortSignal.timeout(3500) },
+      { cache: "no-store", signal: AbortSignal.timeout(2500) },
     );
-    if (![200, 503].includes(response.status)) return null;
-    const { checks } = await response.json();
-    if (
-      typeof checks?.postgres !== "boolean" ||
-      typeof checks?.redis !== "boolean"
-    )
-      return null;
-    return checks;
-  } catch {
-    return null;
-  }
+    if (response.ok) return "online";
+    if (response.status === 503) return "degraded";
+  } catch {}
+  return "unknown";
 }
 
-const CAPABILITIES = [
+const features: { icon: IconName; title: string; description: string }[] = [
   {
-    title: "Answers with citations",
-    body: "Documents are chunked, indexed and scored. Every answer returns the passages it used, with retrieval scores, or says it could not find support.",
+    icon: "knowledge",
+    title: "Search your evidence",
+    description:
+      "Find the original passage, open the source page, and inspect the citation in context.",
   },
   {
-    title: "Budgeted agent runs",
-    body: "An investigation reserves tokens before each model call and records what was actually spent. Runs stop at the budget instead of overspending.",
+    icon: "data",
+    title: "Verify the numbers",
+    description:
+      "Compare sales periods with reconciled results and the SQL behind each figure.",
   },
   {
-    title: "Plans you can pause",
-    body: "Multi-step objectives become a saved plan. Advance it one step at a time, inspect each step's evidence, and resume later.",
-  },
-  {
-    title: "Approved tools only",
-    body: "The agent can call only allow-listed MCP tools. Every invocation is written to an audit trail, including calls that were refused.",
-  },
-  {
-    title: "Memory with provenance",
-    body: "Conversation, episodic, semantic and procedural memories each carry their source, an expiry and a verification state you can invalidate.",
-  },
-  {
-    title: "Checked analytics",
-    body: "Warehouse questions run through defined metrics. Reports show the SQL, statistics, outliers and data timestamp behind each number.",
+    icon: "shield",
+    title: "Control what runs",
+    description:
+      "Set investigation budgets, review tool activity, and approve actions before they execute.",
   },
 ];
 
 export default async function Landing() {
-  const checks = await readChecks();
-  const apiUp = checks !== null;
-
+  const status = await health();
   return (
-    <div className="landing">
-      <header className="landing-nav">
-        <Link className="row" href="/" aria-label="NexusAI home">
-          <span className="brand-mark" aria-hidden="true">
-            N
-          </span>
-          <span className="brand-name">NexusAI</span>
-        </Link>
-        <nav className="links" aria-label="Landing">
-          <a href="#how">How it works</a>
+    <div className="nexus-landing">
+      <header className="nexus-public-nav">
+        <Brand />
+        <nav aria-label="Explore NexusAI">
           <a href="#capabilities">Capabilities</a>
           <a href="#status">Status</a>
         </nav>
-        <Link className="btn btn-primary" href="/console">
-          Open console
-          <Icon name="arrow" />
+        <Link href="/login" className="btn btn-secondary">
+          Sign in <Icon name="arrow" size={15} />
         </Link>
       </header>
 
-      <main className="landing-main">
-        <section className="hero">
-          <div>
-            <p className="eyebrow">Enterprise AI workspace</p>
+      <main className="nexus-public-main">
+        <section className="nexus-hero">
+          <div className="hero-copy">
+            <p className="eyebrow hero-kicker">
+              <Icon name="workspace" size={14} /> Evidence-first AI workspace
+            </p>
             <h1>
-              Answers you can <em>trace</em>.
+              Trace every answer
+              <br className="hero-break" /> <em>to its source.</em>
             </h1>
-            <p className="lead">
-              NexusAI investigates a question across your documents, approved
-              tools and warehouse data — then returns the answer with its
-              sources, the steps it took and what they cost.
+            <p className="nexus-lead">
+              Investigate business questions across documents, warehouse data,
+              and approved tools. See the evidence behind each finding before
+              you act.
             </p>
             <div className="hero-actions">
-              <Link className="btn btn-primary btn-lg" href="/console">
-                Start an investigation
-                <Icon name="arrow" />
+              <Link href="/login" className="btn btn-primary btn-lg">
+                Open workspace <Icon name="arrow" />
               </Link>
-              <a className="btn btn-secondary btn-lg" href="#how">
-                Read the method
-              </a>
+              <Link href="/signup" className="btn btn-quiet btn-lg">
+                Accept an invitation
+              </Link>
             </div>
-            <p className="hero-note">
-              <Icon name="shield" size={13} />
-              Runs on your infrastructure · Every run is audited
-            </p>
           </div>
-
-          <figure
-            className="hero-figure"
-            aria-label="An illustration of an investigation trace"
-          >
-            <div className="figure-bar">
-              <span className="figure-dot" />
-              <span className="figure-dot" />
-              <span className="figure-dot" />
-              <span style={{ marginLeft: "0.5rem" }}>
-                workspace · investigate
-              </span>
+          <figure className="trace-preview" aria-label="Example investigation">
+            <div className="trace-head">
+              <span className="trace-indicator" />
+              <strong>Investigation preview</strong>
+              <span className="trace-sample">Sample</span>
             </div>
-            <div className="figure-body">
-              <p className="figure-ask">
-                “What changed in gross revenue this quarter, and what does the
-                review say caused it?”
-              </p>
-              <ul className="timeline">
-                <li className="timeline-item">
-                  <span className="timeline-dot" data-status="ok">
-                    <Icon name="check" />
-                  </span>
-                  <div className="timeline-body">
-                    <p className="timeline-title">sales.by_month</p>
-                    <p className="timeline-meta">queried · rows returned</p>
-                  </div>
-                </li>
-                <li className="timeline-item">
-                  <span className="timeline-dot" data-status="ok">
-                    <Icon name="check" />
-                  </span>
-                  <div className="timeline-body">
-                    <p className="timeline-title">knowledge.search</p>
-                    <p className="timeline-meta">
-                      4 passages · scores attached
-                    </p>
-                  </div>
-                </li>
-                <li className="timeline-item">
-                  <span className="timeline-dot" data-status="running">
-                    <Icon name="spinner" className="spin" />
-                  </span>
-                  <div className="timeline-body">
-                    <p className="timeline-title">verify claims</p>
-                    <p className="timeline-meta">
-                      checking each statement against evidence
-                    </p>
-                  </div>
-                </li>
-              </ul>
-              <div className="row">
-                <span className="badge badge-accent">3 citations</span>
-                <span className="badge badge-ok">supported</span>
-                <span className="badge badge-warn">disputed</span>
+            <div className="trace-content">
+              <p className="eyebrow">Meridian Commerce</p>
+              <h2>What changed in April sales?</h2>
+              <dl className="trace-values">
+                <div>
+                  <dt>March</dt>
+                  <dd>$48,453.10</dd>
+                </div>
+                <div>
+                  <dt>April</dt>
+                  <dd>$41,164.86</dd>
+                </div>
+              </dl>
+              <div className="trace-chart" aria-hidden="true">
+                <span />
+                <span />
+              </div>
+              <div className="trace-outcome">
+                <Icon name="check" size={17} />
+                <span>Reconciled against monthly sales records</span>
               </div>
             </div>
-            <figcaption className="sr-only">
-              Illustration of an investigation trace, not a recorded run.
+            <figcaption className="trace-footer">
+              <Icon name="data" size={14} /> Source · Monthly gross sales
             </figcaption>
           </figure>
         </section>
 
-        <section className="landing-section" id="how">
-          <header>
-            <div>
-              <p className="eyebrow">The method</p>
-              <h2>Three steps, one audit trail</h2>
-            </div>
-            <p className="small muted measure">
-              The same path runs for a question, a saved plan and a scheduled
-              report. Nothing in the answer is asserted without a step behind
-              it.
+        <section className="public-capabilities" id="capabilities">
+          <div className="public-section-head">
+            <h2>From question to evidence</h2>
+            <p>
+              Review the source, verify the result, and decide what happens
+              next.
             </p>
-          </header>
-          <div className="steps">
-            <div className="step">
-              <span className="num">01</span>
-              <h3>Ask</h3>
-              <p>
-                State the objective in plain language. Choose whether workspace
-                memory is used and which mode should plan the work.
-              </p>
-            </div>
-            <div className="step">
-              <span className="num">02</span>
-              <h3>Watch it work</h3>
-              <p>
-                Tool calls stream as they happen, with row counts and status.
-                Token budgets are reserved before each model call.
-              </p>
-            </div>
-            <div className="step">
-              <span className="num">03</span>
-              <h3>Check the evidence</h3>
-              <p>
-                Open any citation to read the passage. Claims arrive marked as
-                supported, disputed or contradicted — the trail stays on file.
-              </p>
-            </div>
           </div>
-        </section>
-
-        <section className="landing-section" id="capabilities">
-          <header>
-            <div>
-              <p className="eyebrow">Capabilities</p>
-              <h2>Built for the moment you have to prove it</h2>
-            </div>
-          </header>
-          <div className="grid grid-3">
-            {CAPABILITIES.map((capability, index) => (
-              <article className="capability" key={capability.title}>
-                <span className="num">
-                  {String(index + 1).padStart(2, "0")}
+          <div className="public-feature-grid">
+            {features.map((item) => (
+              <article key={item.title}>
+                <span className="feature-icon">
+                  <Icon name={item.icon} />
                 </span>
-                <h3>{capability.title}</h3>
-                <p>{capability.body}</p>
+                <h3>{item.title}</h3>
+                <p>{item.description}</p>
               </article>
             ))}
           </div>
         </section>
-
-        <section
-          className="landing-section"
-          id="status"
-          aria-labelledby="status-title"
-        >
-          <header>
-            <div>
-              <p className="eyebrow">Live</p>
-              <h2 id="status-title">System status</h2>
-            </div>
-            <a className="btn btn-secondary btn-sm" href="/#status">
-              <Icon name="refresh" />
-              Refresh
-            </a>
-          </header>
-          <div className="status-strip">
-            <span className="item">
-              <span
-                className={`dot ${apiUp ? "dot-ok" : "dot-bad"}`}
-                aria-hidden="true"
-              />
-              API{" "}
-              <strong style={{ fontWeight: 500 }}>
-                {apiUp ? "reachable" : "unavailable"}
-              </strong>
-            </span>
-            <span className="item">
-              <span
-                className={`dot ${checks?.postgres ? "dot-ok" : checks ? "dot-bad" : "dot-warn"}`}
-                aria-hidden="true"
-              />
-              PostgreSQL{" "}
-              <strong style={{ fontWeight: 500 }}>
-                {checks
-                  ? checks.postgres
-                    ? "ready"
-                    : "unavailable"
-                  : "unknown"}
-              </strong>
-            </span>
-            <span className="item">
-              <span
-                className={`dot ${checks?.redis ? "dot-ok" : checks ? "dot-bad" : "dot-warn"}`}
-                aria-hidden="true"
-              />
-              Redis{" "}
-              <strong style={{ fontWeight: 500 }}>
-                {checks ? (checks.redis ? "ready" : "unavailable") : "unknown"}
-              </strong>
-            </span>
-          </div>
-          <p className="small dim">
-            Read from the API readiness probe when this page renders. Refreshing
-            re-checks it.
-          </p>
-        </section>
       </main>
 
-      <footer className="landing-foot">
-        <span>NexusAI · local development environment</span>
-        <nav aria-label="Footer">
-          <Link href="/console">Console</Link>
-          <a href="#capabilities">Capabilities</a>
-          <a href="#status">Status</a>
-        </nav>
+      <footer className="nexus-public-footer" id="status">
+        <Brand />
+        <p className="service-status">
+          <span className="dot" data-service={status} />
+          {status === "online"
+            ? "Workspace services ready"
+            : status === "degraded"
+              ? "Workspace services degraded"
+              : "Service status unavailable"}
+        </p>
+        <Link className="link" href="/login">
+          Open console
+        </Link>
       </footer>
     </div>
   );

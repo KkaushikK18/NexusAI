@@ -19,9 +19,12 @@ export default function Page() {
   }
   return (
     <div className="page">
-      <div className="panel stack">
-        <ActionsPanel space={active.space.id} />
-      </div>
+      <PageHeader
+        eyebrow="Operate"
+        title="Controlled actions"
+        description="Propose a workspace ticket and track it through approval and execution."
+      />
+      <ActionsPanel space={active.space.id} />
     </div>
   );
 }

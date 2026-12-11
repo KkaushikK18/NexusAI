@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { Icon } from "../../components/icons";
 import { Alert, KeyValue, PageHeader, SectionHead } from "../../components/ui";
 import { request } from "../../lib/api";
-import { useTheme } from "../../components/theme";
 import { canGenerate } from "../../lib/permissions";
+import InvitePanel from "./invite-panel";
 import ModelPanel from "./model-panel";
 import { useSession } from "../../lib/session";
 
@@ -14,7 +14,6 @@ type Checks = { postgres: boolean; redis: boolean };
 export default function SettingsPage() {
   const { authenticated, mode, space, spaces, disconnect, error } =
     useSession();
-  const { theme, set, followSystem } = useTheme();
   const [identity, setIdentity] = useState<string | null>(null);
   const [checks, setChecks] = useState<Checks | "error" | null>(null);
 
@@ -48,7 +47,7 @@ export default function SettingsPage() {
 
       {error ? <Alert tone="bad">{error}</Alert> : null}
 
-      <div className="grid grid-2">
+      <div className="stack">
         <section className="card card-pad stack">
           <SectionHead
             title="Session"
@@ -94,44 +93,6 @@ export default function SettingsPage() {
               Sign out
             </button>
           </div>
-        </section>
-
-        <section className="card card-pad stack">
-          <SectionHead
-            title="Appearance"
-            hint="The choice is stored in this browser."
-          />
-          <div className="row">
-            <button
-              type="button"
-              className={`btn ${theme === "light" ? "btn-secondary" : "btn-quiet"}`}
-              onClick={() => set("light")}
-              aria-pressed={theme === "light"}
-            >
-              <Icon name="sun" />
-              Light
-            </button>
-            <button
-              type="button"
-              className={`btn ${theme === "dark" ? "btn-secondary" : "btn-quiet"}`}
-              onClick={() => set("dark")}
-              aria-pressed={theme === "dark"}
-            >
-              <Icon name="moon" />
-              Dark
-            </button>
-            <button
-              type="button"
-              className="btn btn-quiet"
-              onClick={followSystem}
-            >
-              Follow system
-            </button>
-          </div>
-          <p className="small dim">
-            Colours are defined once as tokens; both themes meet WCAG AA
-            contrast for body text.
-          </p>
         </section>
       </div>
 
@@ -184,6 +145,9 @@ export default function SettingsPage() {
         )}
       </section>
 
+      {mode === "password" && space?.role === "administrator" && (
+        <InvitePanel key={space.id} space={space.id} />
+      )}
       {authenticated && space && canGenerate(space.role) && (
         <ModelPanel space={space.id} />
       )}

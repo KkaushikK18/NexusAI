@@ -86,7 +86,8 @@ export default function PagePreview({
               aria-hidden="true"
               style={{
                 position: "absolute",
-                border: "2px solid #e18a00",
+                border: "2px solid white",
+                boxShadow: "0 0 0 1px black, inset 0 0 0 1px black",
                 pointerEvents: "none",
                 left: `${100 * region.box[0]}%`,
                 top: `${100 * region.box[1]}%`,

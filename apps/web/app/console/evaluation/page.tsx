@@ -19,9 +19,12 @@ export default function Page() {
   }
   return (
     <div className="page">
-      <div className="panel stack">
-        <EvaluationPanel space={active.space.id} />
-      </div>
+      <PageHeader
+        eyebrow="Platform"
+        title="Evaluation laboratory"
+        description="Review benchmark results and compare them with the project baseline."
+      />
+      <EvaluationPanel space={active.space.id} />
     </div>
   );
 }

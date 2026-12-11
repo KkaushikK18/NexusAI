@@ -1,11 +1,13 @@
+import hashlib
 import os
+import secrets
 from collections.abc import Iterator
 from functools import lru_cache
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel, StringConstraints
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import Connection, Engine, create_engine, text
 from sqlalchemy.engine import make_url
 
@@ -93,3 +95,36 @@ def revoke(space: UUID, user: UUID, db: DB) -> None:
 @router.get("/workspaces/{space}/sales")
 def sales(space: UUID, db: DB) -> list[dict[str, object]]:
     return service.sales(space, db)
+
+
+class InviteRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    role: Role
+
+
+@router.post("/workspaces/{space}/invites", status_code=201)
+def invite(space: UUID, body: InviteRequest, db: DB) -> dict[str, str]:
+    from nexus.browser_session import mode
+    from nexus.passwords import email_key
+
+    service.require(db, space, "workspace:admin")
+    if mode() != "password":
+        raise HTTPException(404, "Password invitations are unavailable.")
+    try:
+        address = email_key(body.email)
+    except ValueError:
+        raise HTTPException(422, "Enter a valid email address.") from None
+    code = secrets.token_urlsafe(32)
+    db.execute(
+        text("""
+        INSERT INTO identity.workspace_invites(digest,workspace_id,issued_by,email,role)
+        VALUES(:digest,:space,identity.actor(),:email,:role)
+    """),
+        {
+            "digest": hashlib.sha256(code.encode()).hexdigest(),
+            "space": space,
+            "email": address,
+            "role": body.role,
+        },
+    )
+    return {"code": code}

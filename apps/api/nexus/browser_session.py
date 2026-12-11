@@ -224,6 +224,75 @@ def password_login(body: PasswordLogin, request: Request) -> Response:
     return response
 
 
+class Signup(PasswordLogin):
+    invitation: str = Field(
+        min_length=43, max_length=43, pattern=r"^[A-Za-z0-9_-]{43}$"
+    )
+
+
+@router.post("/signup", status_code=204)
+def signup(body: Signup, request: Request) -> Response:
+    from sqlalchemy import text
+    from sqlalchemy.exc import IntegrityError
+
+    from nexus.passwords import HASH_SLOTS, SALT_BYTES, email_key, password_hash
+    from nexus.workspaces import engine
+
+    if mode() != "password":
+        raise HTTPException(404, "Password signup is unavailable.")
+    check_origin(request)
+    value = body.password.get_secret_value()
+    if len(value) < 14:
+        raise HTTPException(422, "Use a password with at least 14 characters.")
+    try:
+        address = email_key(body.email)
+    except ValueError:
+        raise HTTPException(422, "Enter a valid email address.") from None
+    try:
+        count_attempt(key("signup-attempt", "all"), 60)
+        count_attempt(key("signup-attempt", address), 8)
+    except RedisError:
+        raise HTTPException(503, "Browser sessions temporarily unavailable.") from None
+    if not HASH_SLOTS.acquire(blocking=False):
+        raise HTTPException(
+            503, "Signup is busy. Try again shortly.", headers={"Retry-After": "1"}
+        )
+    try:
+        salt = secrets.token_bytes(SALT_BYTES)
+        hashed = password_hash(value, salt)
+    finally:
+        HASH_SLOTS.release()
+    try:
+        with engine().begin() as db:
+            result = db.execute(
+                text(
+                    "SELECT * FROM identity.redeem_workspace_invite(:digest,:email,:salt,:hashed)"
+                ),
+                {
+                    "digest": hashlib.sha256(body.invitation.encode()).hexdigest(),
+                    "email": address,
+                    "salt": salt,
+                    "hashed": hashed,
+                },
+            ).one_or_none()
+    except IntegrityError:
+        result = None
+    if result is None:
+        raise HTTPException(
+            409,
+            "The invitation cannot be used with this email. If you already have an account, sign in.",
+        )
+    response = Response(status_code=204)
+    remember(
+        response,
+        ("nexus-password", str(result.subject)),
+        "password",
+        request,
+        version=str(result.version),
+    )
+    return response
+
+
 @router.post("/logout", status_code=204)
 def logout(request: Request) -> Response:
     check_origin(request)

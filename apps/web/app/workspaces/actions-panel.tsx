@@ -139,9 +139,9 @@ export default function ActionsPanel({ space }: { space: string }) {
     }
   }
   return (
-    <section>
-      <h2>Controlled actions</h2>
+    <section className="grid grid-2">
       <form
+        className="card card-pad stack"
         onSubmit={(event) => {
           event.preventDefault();
           const form = event.currentTarget;
@@ -161,161 +161,186 @@ export default function ActionsPanel({ space }: { space: string }) {
           });
         }}
       >
-        <h3>Propose a workspace ticket</h3>
-        <label>
+        <h2>Propose a workspace ticket</h2>
+        <label className="field">
           Title
-          <input name="title" required minLength={3} maxLength={120} />
+          <input
+            className="input"
+            name="title"
+            required
+            minLength={3}
+            maxLength={120}
+          />
         </label>
-        <label>
+        <label className="field">
           Department
-          <select name="department">
+          <select className="select" name="department">
             <option value="inventory">Inventory</option>
             <option value="sales">Sales</option>
             <option value="support">Support</option>
             <option value="operations">Operations</option>
           </select>
         </label>
-        <label>
+        <label className="field">
           Description
           <textarea
+            className="textarea"
             name="description"
             required
             minLength={3}
             maxLength={1500}
           />
         </label>
-        <label>
+        <label className="field">
           Priority
-          <select name="priority" defaultValue="normal">
+          <select className="select" name="priority" defaultValue="normal">
             <option value="low">Low</option>
             <option value="normal">Normal</option>
             <option value="high">High</option>
           </select>
         </label>
-        <button type="submit" disabled={busy}>
+        <button type="submit" className="btn btn-primary" disabled={busy}>
           Submit for approval
         </button>
       </form>
-      {actions.length > 0 && (
-        <label>
-          Recent proposals
-          <select
-            disabled={busy}
-            value={selected?.id ?? ""}
-            onChange={(event) => {
-              const key = event.target.value;
-              void perform(async () => setSelected(await request(`/${key}`)));
-            }}
-          >
-            <option value="">Choose a proposal</option>
-            {actions.map((action) => (
-              <option key={action.id} value={action.id}>
-                {action.arguments.title} · {label(action.status)}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {error && <p role="alert">{error}</p>}
-      {selected && (
-        <article>
-          <h3>{selected.arguments.title}</h3>
-          <p aria-live="polite">Status · {label(selected.status)}</p>
-          <p>
-            {selected.arguments.department} · {selected.arguments.priority}{" "}
-            priority
+      <section className="card card-pad stack">
+        <h2>Review proposals</h2>
+        {actions.length > 0 && (
+          <label className="field">
+            Recent proposals
+            <select
+              className="select"
+              disabled={busy}
+              value={selected?.id ?? ""}
+              onChange={(event) => {
+                const key = event.target.value;
+                void perform(async () => setSelected(await request(`/${key}`)));
+              }}
+            >
+              <option value="">Choose a proposal</option>
+              {actions.map((action) => (
+                <option key={action.id} value={action.id}>
+                  {action.arguments.title} · {label(action.status)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {actions.length === 0 && <p className="dim">No proposals to review.</p>}
+        {error && (
+          <p className="alert alert-bad" role="alert">
+            {error}
           </p>
-          <p>{selected.arguments.description}</p>
-          <p>
-            Approval deadline · {new Date(selected.expires_at).toLocaleString()}
-          </p>
-          <details>
-            <summary>Proposal binding</summary>
-            <code>{selected.digest}</code>
-            {selected.evidence_ids.length > 0 && (
-              <ul>
-                {selected.evidence_ids.map((ref) => (
-                  <li key={ref}>{ref}</li>
-                ))}
-              </ul>
+        )}
+        {selected && (
+          <article className="stack-sm">
+            <h3>{selected.arguments.title}</h3>
+            <p aria-live="polite">Status · {label(selected.status)}</p>
+            <p>
+              {selected.arguments.department} · {selected.arguments.priority}{" "}
+              priority
+            </p>
+            <p>{selected.arguments.description}</p>
+            <p>
+              Approval deadline ·{" "}
+              {new Date(selected.expires_at).toLocaleString()}
+            </p>
+            <details>
+              <summary>Proposal binding</summary>
+              <code>{selected.digest}</code>
+              {selected.evidence_ids.length > 0 && (
+                <ul>
+                  {selected.evidence_ids.map((ref) => (
+                    <li key={ref}>{ref}</li>
+                  ))}
+                </ul>
+              )}
+            </details>
+            {selected.approval && (
+              <p>Approved by {selected.approval.approver}</p>
             )}
-          </details>
-          {selected.approval && <p>Approved by {selected.approval.approver}</p>}
-          {selected.status === "pending_approval" &&
-            admin &&
-            (["approve", "reject"] as const).map((decision) => (
+            {selected.status === "pending_approval" &&
+              admin &&
+              (["approve", "reject"] as const).map((decision) => (
+                <button
+                  type="button"
+                  className={
+                    decision === "approve"
+                      ? "btn btn-primary"
+                      : "btn btn-danger"
+                  }
+                  key={decision}
+                  disabled={busy}
+                  onClick={() =>
+                    void perform(async () => {
+                      setSelected(
+                        await request(`/${selected.id}/decision`, {
+                          method: "POST",
+                          body: JSON.stringify({
+                            digest: selected.digest,
+                            decision,
+                          }),
+                        }),
+                      );
+                      await reload();
+                    })
+                  }
+                >
+                  {decision === "approve"
+                    ? "Approve this ticket"
+                    : "Reject proposal"}
+                </button>
+              ))}
+            {["approved", "executing", "unknown_outcome"].includes(
+              selected.status,
+            ) && (
               <button
                 type="button"
-                key={decision}
+                className="btn btn-primary"
                 disabled={busy}
                 onClick={() =>
                   void perform(async () => {
-                    setSelected(
-                      await request(`/${selected.id}/decision`, {
-                        method: "POST",
-                        body: JSON.stringify({
-                          digest: selected.digest,
-                          decision,
+                    try {
+                      setSelected(
+                        await request(`/${selected.id}/execute`, {
+                          method: "POST",
                         }),
-                      }),
-                    );
-                    await reload();
+                      );
+                    } finally {
+                      setSelected(await request(`/${selected.id}`));
+                      await reload();
+                    }
                   })
                 }
               >
-                {decision === "approve"
-                  ? "Approve this ticket"
-                  : "Reject proposal"}
+                {selected.status === "approved"
+                  ? "Execute approved ticket"
+                  : "Resume and reconcile"}
               </button>
-            ))}
-          {["approved", "executing", "unknown_outcome"].includes(
-            selected.status,
-          ) && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() =>
-                void perform(async () => {
-                  try {
-                    setSelected(
-                      await request(`/${selected.id}/execute`, {
-                        method: "POST",
-                      }),
-                    );
-                  } finally {
-                    setSelected(await request(`/${selected.id}`));
-                    await reload();
-                  }
-                })
-              }
-            >
-              {selected.status === "approved"
-                ? "Execute approved ticket"
-                : "Resume and reconcile"}
-            </button>
-          )}
-          {selected.receipt && (
-            <p>
-              Ticket receipt · <code>{selected.receipt.ticket_id}</code> ·{" "}
-              {new Date(selected.receipt.recorded_at).toLocaleString()}
-            </p>
-          )}
-          {streamError && <p role="status">{streamError}</p>}
-          {updates.length > 0 && (
-            <details open>
-              <summary>Execution events</summary>
-              <ol>
-                {updates.map((event) => (
-                  <li key={event.seq}>
-                    {label(event.status)} ·{" "}
-                    {new Date(event.happened_at).toLocaleTimeString()}
-                  </li>
-                ))}
-              </ol>
-            </details>
-          )}
-        </article>
-      )}
+            )}
+            {selected.receipt && (
+              <p>
+                Ticket receipt · <code>{selected.receipt.ticket_id}</code> ·{" "}
+                {new Date(selected.receipt.recorded_at).toLocaleString()}
+              </p>
+            )}
+            {streamError && <p role="status">{streamError}</p>}
+            {updates.length > 0 && (
+              <details open>
+                <summary>Execution events</summary>
+                <ol>
+                  {updates.map((event) => (
+                    <li key={event.seq}>
+                      {label(event.status)} ·{" "}
+                      {new Date(event.happened_at).toLocaleTimeString()}
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            )}
+          </article>
+        )}
+      </section>
     </section>
   );
 }
