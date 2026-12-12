@@ -50,6 +50,7 @@ export default async function Landing() {
         <Brand />
         <nav aria-label="Explore NexusAI">
           <a href="#capabilities">Capabilities</a>
+          <a href="#example">Example</a>
           <a href="#status">Status</a>
         </nav>
         <Link href="/login" className="btn btn-secondary">
@@ -60,17 +61,18 @@ export default async function Landing() {
       <main className="nexus-public-main">
         <section className="nexus-hero">
           <div className="hero-copy">
-            <p className="eyebrow hero-kicker">
+            <p className="hero-kicker">
               <Icon name="workspace" size={14} /> Evidence-first AI workspace
             </p>
             <h1>
-              Trace every answer
-              <br className="hero-break" /> <em>to its source.</em>
+              <span>Trace every answer</span>
+              <span>
+                to its <em>source.</em>
+              </span>
             </h1>
             <p className="nexus-lead">
-              Investigate business questions across documents, warehouse data,
-              and approved tools. See the evidence behind each finding before
-              you act.
+              Ask a question across your documents and sales data. Follow each
+              finding back to the records behind it.
             </p>
             <div className="hero-actions">
               <Link href="/login" className="btn btn-primary btn-lg">
@@ -81,38 +83,6 @@ export default async function Landing() {
               </Link>
             </div>
           </div>
-          <figure className="trace-preview" aria-label="Example investigation">
-            <div className="trace-head">
-              <span className="trace-indicator" />
-              <strong>Investigation preview</strong>
-              <span className="trace-sample">Sample</span>
-            </div>
-            <div className="trace-content">
-              <p className="eyebrow">Meridian Commerce</p>
-              <h2>What changed in April sales?</h2>
-              <dl className="trace-values">
-                <div>
-                  <dt>March</dt>
-                  <dd>$48,453.10</dd>
-                </div>
-                <div>
-                  <dt>April</dt>
-                  <dd>$41,164.86</dd>
-                </div>
-              </dl>
-              <div className="trace-chart" aria-hidden="true">
-                <span />
-                <span />
-              </div>
-              <div className="trace-outcome">
-                <Icon name="check" size={17} />
-                <span>Reconciled against monthly sales records</span>
-              </div>
-            </div>
-            <figcaption className="trace-footer">
-              <Icon name="data" size={14} /> Source · Monthly gross sales
-            </figcaption>
-          </figure>
         </section>
 
         <section className="public-capabilities" id="capabilities">
@@ -124,6 +94,42 @@ export default async function Landing() {
             </p>
           </div>
           <div className="public-feature-grid">
+            <figure
+              id="example"
+              className="trace-preview"
+              aria-label="Example investigation"
+            >
+              <div className="trace-head">
+                <span className="trace-indicator" />
+                <strong>Investigation preview</strong>
+                <span className="trace-sample">Sample</span>
+              </div>
+              <div className="trace-content">
+                <p className="eyebrow">Meridian Commerce</p>
+                <h2>What changed in April sales?</h2>
+                <dl className="trace-values">
+                  <div>
+                    <dt>March</dt>
+                    <dd>$48,453.10</dd>
+                  </div>
+                  <div>
+                    <dt>April</dt>
+                    <dd>$41,164.86</dd>
+                  </div>
+                </dl>
+                <div className="trace-chart" aria-hidden="true">
+                  <span />
+                  <span />
+                </div>
+                <div className="trace-outcome">
+                  <Icon name="check" size={17} />
+                  <span>Gross sales fell by $7,288.24 (15.0%).</span>
+                </div>
+              </div>
+              <figcaption className="trace-footer">
+                <Icon name="data" size={14} /> Source · Monthly gross sales
+              </figcaption>
+            </figure>
             {features.map((item) => (
               <article key={item.title}>
                 <span className="feature-icon">
@@ -151,6 +157,9 @@ export default async function Landing() {
           Open console
         </Link>
       </footer>
+      <div className="noir-wordmark" aria-hidden="true">
+        NEXUSAI
+      </div>
     </div>
   );
 }
